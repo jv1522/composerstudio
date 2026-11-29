@@ -232,6 +232,12 @@ The user registered composerstudio.net at Squarespace (not Route 53, which is un
 
 Prepared: an optional CustomDomain stack parameter adds https://composerstudio.net to the Cognito callback and logout URLs and the API CORS origins; the deploy script accepts --custom-domain. The change must be passed on every deploy, or the domain is dropped. Tests: 93 of 93 pass on Node 22.
 
+## Step eighteen Redeploy with the custom domain parameter
+
+Status Deployment reported by the script. Change set contents were not shared, so the actual changes are unreviewed.
+
+The deploy command was rerun with --custom-domain composerstudio.net and --apply. The script printed the Amplify default URL as deployed. Not yet verified: that the Cognito client and API CORS now accept the custom origin, the Google OAuth origin, the Amplify domain association and DNS records, and sign-in on composerstudio.net.
+
 ## Note Free plan terms from the AWS welcome email
 
 Status Recorded from a screenshot supplied by the user.
