@@ -7,7 +7,8 @@ Prepared November 29, 2026. The source and local build are ready for account con
 - Independent HTTPS app on Amplify's default domain. A custom product domain can be attached later.
 - Google-only sign-in through Cognito using authorization code + PKCE. Browser client has no secret.
 - Private projects and compositions in DynamoDB. API ownership always comes from the verified Cognito subject, never a submitted username or user ID.
-- Unique username and private `/username` workspace (legacy `/u/username` still routes). This is a routing convenience, not a public profile or a tenant authorization boundary. Wildcard subdomains are a later domain/DNS change.
+- Public composition links: `/username` lists a user's compositions and `/username/<id>` opens one, view and play only, without sign-in (read-only `GET /public/...` routes; projects, profile and owner IDs are never returned). Visitors can sign in to save a copy. Existing compositions become readable by anyone with the link.
+- Unique username and `/username` workspace (legacy `/u/username` still routes). This is a routing convenience, not a public profile or a tenant authorization boundary. Wildcard subdomains are a later domain/DNS change.
 - Revision checks prevent stale writes across tabs/devices. Drafts remain local and are separated by signed-in user; saved projects sync to the cloud.
 - Feature metadata through SQS and Lambda into partitioned gzip JSON in private S3. No composition text, composer names, or email addresses are emitted into analytics.
 - Glue raw table with date partition projection, Athena workgroup with a 100 MiB per-query limit, logs, DLQ alarm and API error alarm.
@@ -79,7 +80,8 @@ The script writes nonsecret stack outputs to `.aws-state/outputs.json` (gitignor
 3. Use a second device/browser with the same Google user: saved compositions should appear; unsaved local drafts should not.
 4. Use a second Google user: their library must start empty, their `/u/username` must differ, and the first user's compositions must not appear. API requests to another user's composition ID must return 404 or fail the ownership lookup.
 5. Open the same saved composition in two tabs. Save in one, then try saving stale edits in the other. It must report a conflict. Open the newer composition or save a new copy.
-6. Refresh `/u/username` directly. The app must load its root assets, complete sign-in and show the correct private library.
+6. In a private window, open `/username` and `/username/<id>` while signed out. The composition must display and play, with no edit controls.
+7. Refresh `/username` directly. The app must load its root assets, complete sign-in and show the correct private library.
 7. Sign out, including a second tab. Authenticated UI must close; signing in as another Google account must not load the prior account's draft.
 8. Save and export a score, then inspect S3 `raw/events/dt=YYYY-MM-DD/` after the queue drains. Run the date-filtered Athena queries. Confirm no score text or email is present.
 9. In a disposable environment, replay the same queue event. Its deterministic S3 key must produce one logical object. Poison records should reach the DLQ after retries and trigger the alarm. Do not delete a production queue to test this.

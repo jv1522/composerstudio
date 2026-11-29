@@ -268,3 +268,5 @@ libraryUI=createProjectLibrary({
   onSaved:score=>{setForm(score);if(!$('editor-view').hidden)generate({quiet:true});else{try{currentScore=compileScore(score);dirty=false;persist();}catch{dirty=true;}}},
   onNew:()=>{stopPlayback();setForm({...initial,title:'Untitled composition',input:''});currentScore=null;dirty=true;$('pending').hidden=false;$('error').hidden=true;renderEmpty();persist();$('title').focus();}
 });
+if(cloud.notice)toast(cloud.notice);
+cloud.publicView?.mount({notify:toast,show:score=>{stopPlayback();setForm(score);generate({quiet:true});document.body.dataset.view='editor';$('projects-view').hidden=true;$('editor-view').hidden=false;scoreView.fit();}});

@@ -1,6 +1,6 @@
 import {emptyLibrary,validateLibrary,UNFILED} from '../../dist/composition-library.js';
 export class RemoteLibrary{
-  constructor(request){this.request=request;this.data=emptyLibrary();this.cloud=true;}
+  constructor(request,username){this.request=request;this.data=emptyLibrary();this.cloud=true;if(username)this.shareUrl=id=>`${location.origin}/${username}/${encodeURIComponent(id)}`;}
   read(){return structuredClone(this.data);}
   async refresh(){
     const next=emptyLibrary();let cursor=null;const seen=new Set();

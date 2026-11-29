@@ -26,6 +26,23 @@ export function analyticsEvent(userId,type,properties={},now=new Date().toISOStr
   for(const key of ['note_count','bar_count','tempo'])if(Number.isInteger(properties[key])&&properties[key]>=0&&properties[key]<=100000)safe[key]=properties[key];
   return {schema_version:1,event_id:randomUUID(),event_type:type,actor_id:createHash('sha256').update(userId).digest('hex'),occurred_at:now,received_at:now,properties:safe};
 }
+// Unauthenticated, read-only. Exposes only the whitelisted score fields and the public username, never the owner's subject ID, projects or profile.
+export function createPublicService({store}){
+  return async function dispatch({method,path,cursor}){
+    if(method!=='GET')fail(405,'Method not allowed.');
+    const parts=path.split('/').filter(Boolean);
+    if(parts[0]!=='public'||parts.length<2||parts.length>3)fail(404,'Not found.');
+    const username=parts[1],owner=/^[a-z][a-z0-9-]{2,29}$/.test(username)?await store.owner(username):null;
+    if(!owner)fail(404,'This page does not exist.');
+    if(parts[2]){
+      const item=await store.get(owner,`COMPOSITION#${validId(parts[2])}`);
+      if(!item?.score)fail(404,'This composition does not exist.');
+      return {owner:{username},composition:{id:item.id,score:checkedScore(item.score),updatedAt:item.updatedAt}};
+    }
+    const page=await store.list(owner,cursor);
+    return {owner:{username},compositions:page.items.filter(x=>x.kind==='composition'&&x.data?.score).map(({data})=>({id:data.id,title:data.score.title,composerName:data.score.composerName??'',key:data.score.key,meter:data.score.meter,updatedAt:data.updatedAt})),cursor:page.cursor??null};
+  };
+}
 export function createService({store,emit=async()=>{},now=()=>new Date().toISOString(),uuid=randomUUID}){
   const recordEvent=async(user,type,props)=>{try{await emit(analyticsEvent(user,type,props,now()));}catch{console.warn(JSON.stringify({level:'warn',code:'ANALYTICS_ENQUEUE_FAILED',event_type:type}));}};
   return async function dispatch({userId,method,path,body={},cursor}){

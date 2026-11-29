@@ -1,13 +1,15 @@
 import {SQSClient,SendMessageCommand} from '@aws-sdk/client-sqs';
 import {S3Client,PutObjectCommand} from '@aws-sdk/client-s3';
-import {createService,ApiError} from './domain.mjs';
+import {createService,createPublicService,ApiError} from './domain.mjs';
 import {createStore} from './store.mjs';
 import {createIngest} from './ingest.mjs';
 const sqs=new SQSClient({}),s3=new S3Client({});
-const service=createService({store:createStore(process.env.TABLE_NAME),emit:event=>sqs.send(new SendMessageCommand({QueueUrl:process.env.EVENT_QUEUE_URL,MessageBody:JSON.stringify(event)}))});
+const store=createStore(process.env.TABLE_NAME),publicService=createPublicService({store});
+const service=createService({store,emit:event=>sqs.send(new SendMessageCommand({QueueUrl:process.env.EVENT_QUEUE_URL,MessageBody:JSON.stringify(event)}))});
 export async function api(event){
   const headers={'Content-Type':'application/json','Cache-Control':'no-store'};
   try{
+    if(event.rawPath?.startsWith('/public/'))return {statusCode:200,headers,body:JSON.stringify(await publicService({method:event.requestContext.http.method,path:event.rawPath,cursor:event.queryStringParameters?.cursor}))};
     // API Gateway validates issuer, audience, signature, expiry, and required OAuth scope.
     const userId=event.requestContext?.authorizer?.jwt?.claims?.sub;
     if(!userId)throw new ApiError(401,'Sign in to continue.');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createService,ApiError,checkedUsername,analyticsEvent} from '../aws/backend/domain.mjs';
+import {createService,createPublicService,ApiError,checkedUsername,analyticsEvent} from '../aws/backend/domain.mjs';
 import {createStore} from '../aws/backend/store.mjs';
 import {createIngest} from '../aws/backend/ingest.mjs';
 import {gunzipSync} from 'node:zlib';
@@ -9,13 +9,15 @@ function fixture(){
  const records=new Map(),handles=new Map(),events=[];
  const store={
   get:async(user,key)=>structuredClone(records.get(`${user}:${key}`)??null),
+  owner:async name=>handles.get(name)??null,
   list:async user=>({items:[...records.entries()].filter(([key])=>key.startsWith(user+':')).map(([key,data])=>({kind:key.includes(':PROJECT#')?'project':'composition',data:structuredClone(data)}))}),
   put:async(user,key,data,kind,expected)=>{const pk=`${user}:${key}`,old=records.get(pk);if(expected===0&&old||expected>0&&old?.revision!==expected)throw new ApiError(409,'revision conflict');records.set(pk,structuredClone(data));},
   claimUsername:async(user,name,profile)=>{if(handles.has(name)||records.has(`${user}:PROFILE`))throw new ApiError(409,'taken');handles.set(name,user);records.set(`${user}:PROFILE`,profile);}
  };
  const service=createService({store,emit:async event=>events.push(event)});
  const call=(userId,method,path,body={})=>service({userId,method,path,body});
- return {call,events,records};
+ const publicCall=(path,method='GET')=>createPublicService({store})({method,path});
+ return {call,publicCall,events,records};
 }
 test('cloud records belong to the authenticated subject, ignoring submitted owner fields',async()=>{
  const {call}=fixture();const {project}=await call('alice','POST','/projects',{name:'Recital',userId:'bob'});
@@ -40,6 +42,17 @@ test('username claims are unique, immutable, and safe for workspace routing',asy
  await assert.rejects(call('alice','PUT','/profile',{username:'new-name'}),e=>e.status===409);
  for(const bad of ['admin','a','a/b','UPPER','hello--world','hello-','vendor','u','assets'])assert.throws(()=>checkedUsername(bad));
  assert.equal((await call('alice','GET','/profile')).profile.username,'violin-player');
+});
+test('anyone can read a user\'s compositions by username without exposing owner IDs, and cannot write',async()=>{
+ const {call,publicCall}=fixture();await call('alice-sub','PUT','/profile',{username:'violin-player'});
+ const {composition}=await call('alice-sub','POST','/compositions',{score:{...score,composerName:'A. Player',secret:'dropped'}});
+ const listing=await publicCall('/public/violin-player');
+ assert.deepEqual(listing.owner,{username:'violin-player'});assert.equal(listing.compositions.length,1);assert.equal(listing.compositions[0].title,'Cloud melody');
+ const one=await publicCall(`/public/violin-player/${composition.id}`);
+ assert.equal(one.composition.score.composerName,'A. Player');assert.equal(one.composition.score.secret,undefined);
+ assert.equal(JSON.stringify([listing,one]).includes('alice-sub'),false);
+ for(const path of ['/public/nobody-here','/public/violin-player/missing','/public/Violin','/public/violin-player/a/b','/library'])await assert.rejects(publicCall(path),e=>e.status===404||e.status===400);
+ for(const method of ['POST','PUT','PATCH','DELETE'])await assert.rejects(publicCall(`/public/violin-player/${composition.id}`,method),e=>e.status===405);
 });
 test('invalid or oversized compositions do not change cloud data',async()=>{
  const {call}=fixture();await assert.rejects(call('alice','POST','/compositions',{score:{...score,input:'bad-note'}}),e=>e.status===400);

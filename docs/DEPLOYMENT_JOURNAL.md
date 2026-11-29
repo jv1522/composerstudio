@@ -259,6 +259,10 @@ Status Reported by the user: the app works at https://composerstudio.net.
 
 An earlier local-only page was a stale browser cache; the default Amplify URL served the real cloud configuration throughout. Not yet verified: the SNS email subscription, the two-account isolation test, the username path /violinvanga, and that the account is still on the FREE plan.
 
+## Step twenty-two: Public composition links (prepared, not deployed)
+
+Prepared locally: read-only `GET /public/{username}` and `/public/{username}/{id}` routes with no authorizer, whitelisted score fields, no owner IDs, projects or profile. UI: `/username` lists shared compositions, `/username/<id>` views and plays, "Copy link" for owners, "Save a copy" after sign-in. Privacy copy updated: compositions are public to anyone with the link (owner decision). Tests pass on Node 22 and a real-browser check against a mock API passed. Not yet deployed to AWS; a redeploy with `--custom-domain composerstudio.net` is pending.
+
 ## Note Free plan terms from the AWS welcome email
 
 Status Recorded from a screenshot supplied by the user.

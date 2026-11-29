@@ -6,6 +6,7 @@ export function createStore(tableName,client=DynamoDBDocumentClient.from(new Dyn
   const conflict=()=>new ApiError(409,'This composition changed in another tab or device. Reopen it or save a new copy.');
   return {
     async get(user,sk){return (await client.send(new GetCommand({TableName:tableName,Key:key(user,sk),ConsistentRead:true}))).Item?.data??null;},
+    async owner(username){return (await client.send(new GetCommand({TableName:tableName,Key:{PK:`HANDLE#${username}`,SK:'CLAIM'}}))).Item?.userId??null;},
     async list(user,cursor){
       let start;
       if(cursor){try{start=JSON.parse(Buffer.from(cursor,'base64url').toString());}catch{throw new ApiError(400,'Invalid page cursor.');}if(start?.PK!==`USER#${user}`||typeof start?.SK!=='string')throw new ApiError(400,'Invalid page cursor.');}

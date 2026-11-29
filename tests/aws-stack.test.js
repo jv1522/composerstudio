@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {template} from '../aws/stack.mjs';
 const stack=template(),r=stack.Resources;
 test('every application route requires a scoped JWT and the browser has no secret',()=>{
- const routes=Object.values(r).filter(x=>x.Type==='AWS::ApiGatewayV2::Route');assert.equal(routes.length,8);
- for(const route of routes){assert.equal(route.Properties.AuthorizationType,'JWT');assert.deepEqual(route.Properties.AuthorizationScopes,['composer/api']);}
+ const routes=Object.values(r).filter(x=>x.Type==='AWS::ApiGatewayV2::Route'),open=routes.filter(x=>x.Properties.AuthorizationType==='NONE'),secured=routes.filter(x=>x.Properties.AuthorizationType==='JWT');
+ assert.equal(secured.length,8);assert.equal(routes.length,10);
+ for(const route of secured)assert.deepEqual(route.Properties.AuthorizationScopes,['composer/api']);
+ assert.deepEqual(open.map(x=>x.Properties.RouteKey).sort(),['GET /public/{username}','GET /public/{username}/{id}']);
  assert.equal(r.BrowserClient.Properties.GenerateSecret,false);assert.deepEqual(r.BrowserClient.Properties.SupportedIdentityProviders,['Google']);assert.deepEqual(r.BrowserClient.Properties.AllowedOAuthFlows,['code']);
  assert.match(r.Google.Properties.ProviderDetails.client_secret['Fn::Sub'],/resolve:secretsmanager/);
 });

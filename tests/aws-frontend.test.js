@@ -16,3 +16,16 @@ test('cloud backup import is resumable and never overwrites an existing composit
  const library=new RemoteLibrary(async(path,method,body)=>{if(path==='/compositions'){saves++;return {composition:{id:body.id,projectId:body.projectId,score:body.score,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),revision:1}};}throw new Error('unexpected');});
  assert.equal(await library.restore(backup),1);assert.equal(await library.restore(backup),0);assert.equal(saves,1);
 });
+test('public routes recognise only /username and /username/id, never static files or the legacy workspace path',async()=>{
+ const {publicRoute,validCopy}=await import('../aws/frontend/public-view.js');
+ assert.deepEqual(publicRoute('/violinvanga'),{username:'violinvanga',id:undefined});
+ assert.deepEqual(publicRoute('/violinvanga/composition-1/'),{username:'violinvanga',id:'composition-1'});
+ for(const path of ['/','/u/violinvanga','/app.js','/ab','/Violin','/a-name/x/y','/a-name/bad id'])assert.equal(publicRoute(path),null);
+ assert.deepEqual(validCopy({copy:{username:'violinvanga',id:'c1',extra:1}}),{username:'violinvanga',id:'c1'});
+ assert.equal(validCopy({copy:{username:'../x',id:'c1'}}),null);
+});
+test('only the signed-in owner gets a share link, built from their own username',()=>{
+ globalThis.location={origin:'https://composerstudio.net'};
+ assert.equal(new RemoteLibrary(async()=>({}),'violinvanga').shareUrl('c 1'),'https://composerstudio.net/violinvanga/c%201');
+ assert.equal(new RemoteLibrary(async()=>({})).shareUrl,undefined);
+});
