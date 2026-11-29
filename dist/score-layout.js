@@ -36,6 +36,7 @@ function uniquePrintIds(element,prefix){
   }
 }
 export function createScoreView({viewport,content,printRoot}){
+  let pending=null;
   let current=null,lastWidth=0,frame=0;
   function fit(){
     if(!viewport.isConnected||!viewport.getClientRects().length)return;
@@ -84,13 +85,18 @@ export function createScoreView({viewport,content,printRoot}){
     set(svg){current=svg;refresh();document.fonts.ready.then(()=>{if(current===svg)refresh();});},
     fit:scheduleFit,
     clear(){current=null;content.style.width='';viewport.scrollTop=0;viewport.scrollLeft=0;printRoot.replaceChildren();scheduleFit();},
-    follow(element,ahead){if(!element)return;const box=element.getBoundingClientRect(),view=viewport.getBoundingClientRect(),next=(ahead||element).getBoundingClientRect();let top=viewport.scrollTop,left=viewport.scrollLeft;
-      // Scroll early enough that the following bar or system is already on screen.
-      const spanTop=Math.min(box.top,next.top),spanBottom=Math.max(box.bottom,next.bottom),fits=spanBottom-spanTop<view.height-40;
-      const [lo,hi]=fits?[spanTop,spanBottom]:[box.top,box.bottom];
-      if(lo<view.top+12||hi>view.bottom-12)top+=lo-view.top-view.height*.2;
-      if(box.left<view.left+12||box.right>view.right-12)left+=box.left-view.left-view.width*.2;
-      if(top!==viewport.scrollTop||left!==viewport.scrollLeft)viewport.scrollTo({top:Math.max(0,top),left:Math.max(0,left),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    follow(element,ahead,bar){if(!element)return;
+      // Work in stable page coordinates and from the scroll already in flight, so a running smooth scroll is never re-aimed.
+      const view=viewport.getBoundingClientRect(),now=performance.now(),flying=pending&&now<pending.until,topNow=flying?pending.top:viewport.scrollTop,leftNow=flying?pending.left:viewport.scrollLeft;
+      const abs=node=>{const r=node.getBoundingClientRect();return {top:r.top-view.top+viewport.scrollTop,bottom:r.bottom-view.top+viewport.scrollTop,left:r.left-view.left+viewport.scrollLeft,right:r.right-view.left+viewport.scrollLeft};};
+      const box=abs(element),mine=bar?abs(bar):box,next=abs(ahead||bar||element),spanTop=Math.min(mine.top,next.top),spanBottom=Math.max(mine.bottom,next.bottom),fits=spanBottom-spanTop<view.height-40;
+      const [lo,hi]=fits?[spanTop,spanBottom]:[mine.top,mine.bottom];
+      let top=topNow,left=leftNow;
+      if(lo<topNow+12||hi>topNow+view.height-12)top=Math.max(0,lo-view.height*.2);
+      if(box.left<leftNow+12||box.right>leftNow+view.width-12)left=Math.max(0,box.left-view.width*.2);
+      if(Math.abs(top-topNow)<24&&Math.abs(left-leftNow)<24)return;
+      pending={top,left,until:now+700};
+      viewport.scrollTo({top,left,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     }
   };
 }

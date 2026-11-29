@@ -2,7 +2,7 @@ import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeSco
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createArrangementEditor} from './arrangement-ui.js?v=17';
-import {createScoreView} from './score-layout.js?v=24';
+import {createScoreView} from './score-layout.js?v=26';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=17';
 import {openCloudSession} from './cloud-session.js';
@@ -231,7 +231,7 @@ async function play(){
       if(cue){const event=cue.event,matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));
         for(const node of session.lit)highlightPlayedNote(node,false);session.lit=[];
         for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();highlightPlayedNote(node,true);session.lit.push(node);}
-        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0],session.ahead);}
+        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0],session.ahead,session.box?.fill);}
       if(audioContext.currentTime>=endAt){stopPlayback();return;}
       session.frame=requestAnimationFrame(tick);};
     session.frame=requestAnimationFrame(tick);
