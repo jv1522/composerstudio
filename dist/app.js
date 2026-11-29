@@ -208,7 +208,7 @@ async function play(){
     audioContext??=new AudioContext();await audioContext.resume();await preload(audioContext,currentScore.performance.events.filter(e=>!e.rest).map(e=>e.pitch.midi));
     const session={stopped:false,timers:[],oscillators:[],cues:[],lit:[],frame:0,box:null,ahead:null};playSession=session;
     const start=audioContext.currentTime+.1,beatSeconds=60/currentScore.tempo;
-    $('play').classList.add('playing');$('play').innerHTML='<svg><use href="#i-stop"/></svg><span>Stop</span>';$('playback-status').hidden=false;$('playback-status').textContent='Playing your score…';
+    $('play').classList.add('playing');$('play').innerHTML='<svg><use href="#i-stop"/></svg><span>Stop</span>';
     // Follow the finite play order; merge tied fragments within each section visit.
     for(const event of currentScore.performance.events){
       const offset=event.start/4*beatSeconds,duration=event.units/4*beatSeconds;
@@ -216,7 +216,7 @@ async function play(){
       session.cues.push({at:start+offset,event});
     }
     // Cues follow the audio clock (minus output latency) so the highlight lands with the heard note.
-    const endAt=start+currentScore.performance.totalUnits/4*beatSeconds+.2,labelFor=event=>{const context=event.sectionId?`[${rehearsalLabels(currentScore.arrangement).get(event.sectionId)}] · `:'';return context+(event.rest?'Rest':`${dottedLabelText(event,currentScore.labels==='none'?'swara':currentScore.labels)} · ${displayPitch(event.pitch)}`);};
+    const endAt=start+currentScore.performance.totalUnits/4*beatSeconds+.2;
     const unitsPerBeat=currentScore.denominator===8&&currentScore.numerator%3===0?6:16/currentScore.denominator,bars=[],beatCues=[];
     let position=0;currentScore.performance.measures.forEach((measure,index)=>{const units=measure.notes.reduce((sum,note)=>sum+note.units,0);bars.push({sourceIndex:measure.sourceIndex});
       for(let beat=0;beat*unitsPerBeat<units;beat++)beatCues.push({at:start+(position+beat*unitsPerBeat)/4*beatSeconds,bar:index,beat});position+=units;});
@@ -231,7 +231,7 @@ async function play(){
       if(cue){const event=cue.event,matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));
         for(const node of session.lit)highlightPlayedNote(node,false);session.lit=[];
         for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();highlightPlayedNote(node,true);session.lit.push(node);}
-        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0]);}
+        scoreView.follow(session.lit[0]);}
       if(audioContext.currentTime>=endAt){stopPlayback();return;}
       session.frame=requestAnimationFrame(tick);};
     session.frame=requestAnimationFrame(tick);
