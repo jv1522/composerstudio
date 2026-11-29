@@ -263,6 +263,16 @@ An earlier local-only page was a stale browser cache; the default Amplify URL se
 
 Prepared locally: read-only `GET /public/{username}` and `/public/{username}/{id}` routes with no authorizer, whitelisted score fields, no owner IDs, projects or profile. UI: `/username` lists shared compositions, `/username/<id>` views and plays, "Copy link" for owners, "Save a copy" after sign-in. Privacy copy updated: compositions are public to anyone with the link (owner decision). Tests pass on Node 22 and a real-browser check against a mock API passed. Not yet deployed to AWS; a redeploy with `--custom-domain composerstudio.net` is pending.
 
+## Step twenty-three: Change set for public links reviewed, playback improvements prepared
+
+Status Change set preview reported by the user; apply NOT reported. Playback work is prepared in source only.
+
+The user reported the change set output for the public-links redeploy: ApiFunction, IngestFunction and Integration modified, PublicRoute0 and PublicRoute1 added, no replacements. Nothing was reported as applied.
+
+Prepared and pushed to main (frontend only; they ship with the next Amplify deploy): a sampled violin voice (FluidR3_GM, MIDI 55-96, attribution in dist/samples/violin/LICENSE.txt), highlighting driven by the audio clock, bar and beat highlighting, and look-ahead scrolling made stable (no up-and-down motion in a Chrome test). Tests: 96 of 96 pass on Node 22.
+
+Study material added: docs/JOURNAL_STUDY_GUIDE.md and docs/SOURCE_AND_STORAGE_GUIDE.md.
+
 ## Note Free plan terms from the AWS welcome email
 
 Status Recorded from a screenshot supplied by the user.
