@@ -40,3 +40,5 @@
 .score-page .bar-overlay{display:none}.score-page .bar-overlay.active{display:block}
 .score-page .bar-fill{fill:#0675ec;opacity:.08;rx:8}.score-page .bar-beat{fill:#0675ec;opacity:.2;rx:2}.score-page .bar-beat.current{opacity:.85}
 @media print{.bar-overlay{display:none!important}}
+
+.score-viewport,#score-pages{overflow-anchor:none}

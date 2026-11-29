@@ -2,7 +2,7 @@ import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeSco
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createArrangementEditor} from './arrangement-ui.js?v=17';
-import {createScoreView} from './score-layout.js?v=26';
+import {createScoreView} from './score-layout.js?v=27';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=17';
 import {openCloudSession} from './cloud-session.js';
@@ -198,7 +198,7 @@ function generate({quiet=false}={}){
 function renderEmpty(){
   scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Add your notes, then create your sheet music.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
 }
-function stopPlayback(){if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');playSession=null;for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),false);$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
+function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');playSession=null;for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),false);$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
 async function play(){
   if(playSession){stopPlayback();return;}
   if((dirty||!currentScore)&&!generate({quiet:true}))return;
@@ -231,7 +231,7 @@ async function play(){
       if(cue){const event=cue.event,matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));
         for(const node of session.lit)highlightPlayedNote(node,false);session.lit=[];
         for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();highlightPlayedNote(node,true);session.lit.push(node);}
-        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0],session.ahead,session.box?.fill);}
+        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0]);}
       if(audioContext.currentTime>=endAt){stopPlayback();return;}
       session.frame=requestAnimationFrame(tick);};
     session.frame=requestAnimationFrame(tick);
