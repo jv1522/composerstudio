@@ -33,14 +33,14 @@ export async function startCloud(config){
     screen.detail('Loading your projects…');
     let {profile}=await request('/profile');
     if(!profile){
-      screen.title('Choose your workspace name');screen.detail('Your private library will be at /u/your-name. This name does not make your compositions public.');
+      screen.title('Choose your workspace name');screen.detail('Your private library will be at composer.studio/your-name. This name does not make your compositions public.');
       profile=await new Promise(resolve=>{
         const form=document.createElement('form');form.innerHTML='<label class="field">Username<input name="username" required minlength="3" maxlength="30" pattern="[a-z][a-z0-9-]{2,29}" autocomplete="username" placeholder="e.g. jnaneswar"></label><button class="button primary" type="submit">Create my workspace</button>';
         form.addEventListener('submit',async event=>{event.preventDefault();const b=form.querySelector('button');b.disabled=true;screen.message('');try{const result=await request('/profile','PUT',{username:form.elements.username.value.trim()});resolve(result.profile);}catch(error){screen.message(error.message);b.disabled=false;}});screen.controls.replaceChildren(form);
       });
     }
     const library=new RemoteLibrary(request);await library.refresh();
-    const expectedPath=`/u/${profile.username}`;if(location.pathname!=='/'&&location.pathname!==expectedPath&&location.pathname!==expectedPath+'/')throw new Error('This workspace belongs to another user. Open your own workspace from the home page.');
+    const expectedPath=`/${profile.username}`,legacyPath=`/u/${profile.username}`,path=location.pathname.replace(/\/$/,'');if(path&&path!==expectedPath&&path!==legacyPath)throw new Error('This workspace belongs to another user. Open your own workspace from the home page.');
     history.replaceState({},'',expectedPath);screen.close();
     const account=document.getElementById('cloud-account');account.hidden=false;document.getElementById('cloud-username').textContent=profile.username;
     document.getElementById('cloud-signout').addEventListener('click',async()=>{
