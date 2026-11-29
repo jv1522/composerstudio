@@ -1,0 +1,10 @@
+/* Zero page margins suppress browser-generated title/date/URL headers and footers.
+   Cloned content padding preserves the paper inset on every printed page. */
+@page{size:A4 portrait;margin:0;background:#f3e3c3}
+html,body{margin:0!important;padding:0!important;background:#f3e3c3!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+#print-score{display:block!important;box-sizing:border-box;width:100%;margin:0;padding:10mm;background:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.print-score-heading,.print-score-system{display:block;width:100%;height:auto;margin:0;padding:0;border:0;box-shadow:none;background:transparent;break-before:auto;break-after:auto;break-inside:avoid;page-break-before:auto;page-break-after:auto;page-break-inside:avoid}
+.print-score-heading{margin-bottom:2mm;break-after:avoid;page-break-after:avoid}
+.print-score-system{margin-bottom:4mm}
+.print-score-system:last-child{margin-bottom:0}
+#print-score svg{display:block;width:100%;height:auto;min-width:0;max-height:none;overflow:visible}

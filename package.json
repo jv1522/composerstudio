@@ -1,0 +1,27 @@
+{
+  "name": "carnatic-etudes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "package:self-host": "node scripts/package-self-host.mjs",
+    "start:self-host": "node scripts/self-host-server.mjs",
+    "build:aws": "node scripts/build-aws.mjs",
+    "aws:deploy": "node scripts/deploy-aws.mjs",
+    "test:aws": "node --test tests/aws-*.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1179.0",
+    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/client-sqs": "3.1179.0",
+    "@aws-sdk/lib-dynamodb": "3.1179.0",
+    "oidc-client-ts": "3.5.0"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-amplify": "3.1179.0",
+    "@aws-sdk/client-cloudformation": "3.1179.0",
+    "@aws-sdk/client-sts": "3.1179.0",
+    "esbuild": "0.28.2"
+  }
+}

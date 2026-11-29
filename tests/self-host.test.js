@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import {createAppServer} from '../scripts/self-host-server.mjs';
+import {withBase,validateBasePath} from '../scripts/package-self-host.mjs';
+test('the standalone app loads at the requested path with and without its trailing slash',async()=>{const server=createAppServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin=`http://127.0.0.1:${server.address().port}`;try{for(const path of ['/carnatic/etudes','/carnatic/etudes/']){const response=await fetch(origin+path);assert.equal(response.status,200);assert.match(await response.text(),/src="\/carnatic\/etudes\/app.js/);}const js=await fetch(origin+'/carnatic/etudes/library-ui.js');assert.equal(js.status,200);assert.match(js.headers.get('content-type'),/javascript/);assert.equal((await fetch(origin+'/carnatic/etudes/vendor/vexflow.js')).status,200);assert.equal((await fetch(origin+'/another-page')).status,404);assert.equal((await fetch(origin+'/carnatic/etudes/.env')).status,403);assert.equal((await fetch(origin+'/carnatic/etudes',{method:'POST'})).status,405);}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}});
+test('CloudFront changes only the two app entry URLs and preserves existing website paths',async()=>{const context={};vm.runInNewContext(await readFile(new URL('../deploy/aws/route-etudes.js',import.meta.url),'utf8'),context);for(const uri of ['/carnatic/etudes','/carnatic/etudes/'])assert.equal(context.handler({request:{uri}}).uri,'/carnatic/etudes/index.html');for(const uri of ['/','/about','/carnatic/etudes/app.js'])assert.equal(context.handler({request:{uri}}).uri,uri);});
+test('base paths are constrained and assets retain the correct prefix',()=>{assert.equal(withBase('<script src="app.js"></script><use href="#note"/>'),'<script src="/carnatic/etudes/app.js"></script><use href="#note"/>');for(const value of ['/', '/other/../page','/bad"path','/carnatic/etudes/'])assert.throws(()=>validateBasePath(value));});

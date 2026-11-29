@@ -1,0 +1,34 @@
+# Dependencies and caches
+node_modules/
+.npm/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+!.env.template
+.aws/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated deployment files
+.aws-build/
+.aws-state/
+self-host/
+Composer-*.zip
+
+# Local hosting and editor settings
+.openai/
+.claude/settings.local.json
+.idea/
+.vscode/
+
+# Logs and test output
+*.log
+coverage/
+
+# macOS
+.DS_Store
+._*

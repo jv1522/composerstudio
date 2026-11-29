@@ -1,0 +1,82 @@
+name: Composer AWS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:aws
+
+  deploy:
+    name: Deploy to AWS
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: composer-aws-deployment
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      AWS_STACK: ${{ vars.AWS_STACK || 'composer-dev' }}
+      AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      GOOGLE_SECRET_ARN: ${{ vars.GOOGLE_SECRET_ARN }}
+      AWS_BUDGET_LIMIT: ${{ vars.AWS_BUDGET_LIMIT }}
+      AWS_ALERT_EMAIL: ${{ secrets.AWS_ALERT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check required configuration
+        run: |
+          node --input-type=module -e '
+            const required = ["AWS_DEPLOY_ROLE_ARN", "GOOGLE_CLIENT_ID", "GOOGLE_SECRET_ARN", "AWS_BUDGET_LIMIT", "AWS_ALERT_EMAIL"];
+            const missing = required.filter(name => !process.env[name]);
+            if (missing.length) throw new Error("Missing deployment configuration: " + missing.join(", "));
+          '
+      - run: npm ci
+      - name: Authenticate with AWS using OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.1
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: Composer-${{ github.run_id }}
+          mask-aws-account-id: true
+      - name: Deploy infrastructure and application
+        run: |
+          node scripts/deploy-aws.mjs \
+            --region "$AWS_REGION" \
+            --stack "$AWS_STACK" \
+            --google-client-id "$GOOGLE_CLIENT_ID" \
+            --google-secret-arn "$GOOGLE_SECRET_ARN" \
+            --budget "$AWS_BUDGET_LIMIT" \
+            --alert-email "$AWS_ALERT_EMAIL" \
+            --apply
