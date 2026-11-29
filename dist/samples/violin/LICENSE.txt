@@ -1,0 +1,3 @@
+Violin samples (MIDI notes 55-96) extracted from FluidR3_GM by Frank Wen (MIT License),
+as converted by the midi-js-soundfonts project (https://github.com/gleitz/midi-js-soundfonts),
+released under Creative Commons Attribution 3.0. Attribution required.

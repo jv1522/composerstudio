@@ -1,5 +1,5 @@
 import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=22';
-import {playNote} from './instrument.js?v=1';
+import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createArrangementEditor} from './arrangement-ui.js?v=17';
 import {createScoreView} from './score-layout.js?v=24';
@@ -13,7 +13,7 @@ const fields=['title','key','meter','duration','octave','input','tempo','labels'
 const storageKey='carnatic-etudes-score-v1';
 const initial={title:'Morning light',key:'D',meter:'4/4',duration:'1',octave:'4',input:'sa ri ga ma | pa dha ni sa(+1)\nsa(+1) ni dha pa | ma ga ri sa',tempo:'90',labels:'swara',barsPerLine:'2',inputNotation:'swara',composerName:'',arrangement:emptyArrangement()};
 let currentScore=null,dirty=false,toastTimer,saveTimer,playSession=null,audioContext=null;
-let renderedNotes=[],currentInputNotation='swara',currentInputKey='D';
+let renderedNotes=[],barBoxes=[],currentInputNotation='swara',currentInputKey='D';
 let arrangementEditor,libraryUI;
 const scoreView=createScoreView({viewport:$('score-viewport'),content:$('score-pages'),printRoot:$('print-score')});
 const fieldElement=id=>$(id==='input'?'notes':id);
@@ -75,7 +75,7 @@ function wrapScoreText(text,maxLength){const lines=[];let line='';for(const word
 function render(score){
   if(!window.Vex?.Flow)throw new Error('The notation library could not load. Refresh the page to try again.');
   const VF=window.Vex.Flow;
-  const root=document.createDocumentFragment();renderedNotes=[];
+  const root=document.createDocumentFragment();renderedNotes=[];barBoxes=[];
   const navigation=scoreNotation(score);
   const rows=layoutRows(navigation.measures.map(measure=>measure.notes),score.barsPerLine).map(row=>row.map(measure=>({...measure,...navigation.measures[measure.index]})));
   const maxDots=Math.max(0,...score.events.map(event=>Math.abs(event.octaveShift||0)));
@@ -139,6 +139,10 @@ function render(score){
         const compound=score.denominator===8&&score.numerator%3===0;
         const beams=VF.Beam.generateBeams(notes,{groups:compound?[new VF.Fraction(3,8)]:[new VF.Fraction(1,4)],beam_rests:false});
         new VF.Formatter().joinVoices([voice]).formatToStave([voice],stave,{align_rests:false});voice.draw(context,stave);beams.forEach(beam=>beam.setContext(context).draw());
+        {const NS='http://www.w3.org/2000/svg',make=(cls,rx,ry,w,h)=>{const r=document.createElementNS(NS,'rect');r.setAttribute('class',cls);r.setAttribute('x',rx);r.setAttribute('y',ry);r.setAttribute('width',w);r.setAttribute('height',h);return r;};
+          const overlay=document.createElementNS(NS,'g'),fill=make('bar-fill',x+1,y-8,staveWidth-2,120),beatCount=compound?score.numerator/3:score.numerator,beats=[];overlay.setAttribute('class','bar-overlay');overlay.append(fill);
+          for(let b=0;b<beatCount;b++){const w=(staveWidth-2)/beatCount,beat=make('bar-beat',x+1+b*w+3,y+106,Math.max(2,w-6),5);beats.push(beat);overlay.append(beat);}
+          svg.insertBefore(overlay,svg.firstChild);barBoxes[measure.index]={overlay,fill,beats};}
         x+=staveWidth;
       });
       // Align labels below the whole system, leaving room above and below for octave dots.
@@ -194,15 +198,15 @@ function generate({quiet=false}={}){
 function renderEmpty(){
   scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Add your notes, then create your sheet music.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
 }
-function stopPlayback(){if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession=null;for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),false);$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
+function stopPlayback(){if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');playSession=null;for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),false);$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
 async function play(){
   if(playSession){stopPlayback();return;}
   if((dirty||!currentScore)&&!generate({quiet:true}))return;
   try{
     const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)throw new Error('Audio playback is not supported in this browser. You can export MIDI instead.');
     cloud.track('playback_started',{scale:currentScore.key,notation:currentScore.inputNotation,tempo:currentScore.tempo});
-    audioContext??=new AudioContext();await audioContext.resume();
-    const session={stopped:false,timers:[],oscillators:[],cues:[],lit:[],frame:0};playSession=session;
+    audioContext??=new AudioContext();await audioContext.resume();await preload(audioContext,currentScore.performance.events.filter(e=>!e.rest).map(e=>e.pitch.midi));
+    const session={stopped:false,timers:[],oscillators:[],cues:[],lit:[],frame:0,box:null,ahead:null};playSession=session;
     const start=audioContext.currentTime+.1,beatSeconds=60/currentScore.tempo;
     $('play').classList.add('playing');$('play').innerHTML='<svg><use href="#i-stop"/></svg><span>Stop</span>';$('playback-status').hidden=false;$('playback-status').textContent='Playing your score…';
     // Follow the finite play order; merge tied fragments within each section visit.
@@ -213,14 +217,21 @@ async function play(){
     }
     // Cues follow the audio clock (minus output latency) so the highlight lands with the heard note.
     const endAt=start+currentScore.performance.totalUnits/4*beatSeconds+.2,labelFor=event=>{const context=event.sectionId?`[${rehearsalLabels(currentScore.arrangement).get(event.sectionId)}] · `:'';return context+(event.rest?'Rest':`${dottedLabelText(event,currentScore.labels==='none'?'swara':currentScore.labels)} · ${displayPitch(event.pitch)}`);};
-    let next=0;const tick=()=>{
+    const unitsPerBeat=currentScore.denominator===8&&currentScore.numerator%3===0?6:16/currentScore.denominator,bars=[],beatCues=[];
+    let position=0;currentScore.performance.measures.forEach((measure,index)=>{const units=measure.notes.reduce((sum,note)=>sum+note.units,0);bars.push({sourceIndex:measure.sourceIndex});
+      for(let beat=0;beat*unitsPerBeat<units;beat++)beatCues.push({at:start+(position+beat*unitsPerBeat)/4*beatSeconds,bar:index,beat});position+=units;});
+    let next=0,nextBeat=0;const tick=()=>{
       if(session.stopped)return;
       const heard=audioContext.currentTime-(audioContext.outputLatency||audioContext.baseLatency||0)+.008;
+      let beatCue=null;while(nextBeat<beatCues.length&&beatCues[nextBeat].at<=heard)beatCue=beatCues[nextBeat++];
+      if(beatCue){const box=barBoxes[bars[beatCue.bar].sourceIndex];
+        if(box){if(session.box!==box){session.box?.overlay.classList.remove('active');box.overlay.classList.add('active');session.box=box;session.ahead=barBoxes[bars[Math.min(bars.length-1,beatCue.bar+1)].sourceIndex]?.fill;}
+          box.beats.forEach((el,i)=>el.classList.toggle('current',i===beatCue.beat));}}
       let cue=null;while(next<session.cues.length&&session.cues[next].at<=heard)cue=session.cues[next++];
       if(cue){const event=cue.event,matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));
         for(const node of session.lit)highlightPlayedNote(node,false);session.lit=[];
         for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();highlightPlayedNote(node,true);session.lit.push(node);}
-        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0]);}
+        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0],session.ahead);}
       if(audioContext.currentTime>=endAt){stopPlayback();return;}
       session.frame=requestAnimationFrame(tick);};
     session.frame=requestAnimationFrame(tick);

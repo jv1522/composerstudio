@@ -84,8 +84,11 @@ export function createScoreView({viewport,content,printRoot}){
     set(svg){current=svg;refresh();document.fonts.ready.then(()=>{if(current===svg)refresh();});},
     fit:scheduleFit,
     clear(){current=null;content.style.width='';viewport.scrollTop=0;viewport.scrollLeft=0;printRoot.replaceChildren();scheduleFit();},
-    follow(element){if(!element)return;const box=element.getBoundingClientRect(),view=viewport.getBoundingClientRect();let top=viewport.scrollTop,left=viewport.scrollLeft;
-      if(box.top<view.top+12||box.bottom>view.bottom-12)top+=box.top-view.top-view.height*.25;
+    follow(element,ahead){if(!element)return;const box=element.getBoundingClientRect(),view=viewport.getBoundingClientRect(),next=(ahead||element).getBoundingClientRect();let top=viewport.scrollTop,left=viewport.scrollLeft;
+      // Scroll early enough that the following bar or system is already on screen.
+      const spanTop=Math.min(box.top,next.top),spanBottom=Math.max(box.bottom,next.bottom),fits=spanBottom-spanTop<view.height-40;
+      const [lo,hi]=fits?[spanTop,spanBottom]:[box.top,box.bottom];
+      if(lo<view.top+12||hi>view.bottom-12)top+=lo-view.top-view.height*.2;
       if(box.left<view.left+12||box.right>view.right-12)left+=box.left-view.left-view.width*.2;
       if(top!==viewport.scrollTop||left!==viewport.scrollLeft)viewport.scrollTo({top:Math.max(0,top),left:Math.max(0,left),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     }
