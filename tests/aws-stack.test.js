@@ -18,3 +18,8 @@ test('ingestion retries partial batches, routes poison records to DLQ, and bound
  assert.equal(r.Athena.Properties.WorkGroupConfiguration.BytesScannedCutoffPerQuery,104857600);assert.ok(r.DeadLetterAlarm);assert.ok(r.Budget);
  assert.equal(Object.values(r).filter(x=>x.Type==='AWS::Glue::Job').length,0);
 });
+test('a custom domain is optional and only adds exact HTTPS origins for sign-in and the API',()=>{
+ assert.equal(stack.Parameters.CustomDomain.Default,'');assert.match('example.net',new RegExp(`^(?:${stack.Parameters.CustomDomain.AllowedPattern})$`));assert.doesNotMatch('evil.net/path',new RegExp(`^(?:${stack.Parameters.CustomDomain.AllowedPattern})$`));
+ for(const urls of [r.BrowserClient.Properties.CallbackURLs,r.BrowserClient.Properties.LogoutURLs])assert.equal(urls[1]['Fn::If'][0],'HasCustomDomain');
+ assert.equal(r.HttpApi.Properties.CorsConfiguration.AllowOrigins[1]['Fn::If'][0],'HasCustomDomain');
+});

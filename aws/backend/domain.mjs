@@ -12,7 +12,7 @@ export function checkedScore(value){
   try{compileScore(score);}catch(error){fail(400,error.message);}
   return score;
 }
-const RESERVED=new Set(['admin','api','auth','login','logout','support','composer','www','new','settings','projects']);
+const RESERVED=new Set(['about','admin','api','app','assets','auth','composer','help','index','login','logout','new','privacy','projects','public','robots','settings','static','studio','support','terms','u','vendor','www']);
 export function checkedUsername(value){if(typeof value!=='string'||!/^[a-z][a-z0-9-]{2,29}$/.test(value)||value.endsWith('-')||value.includes('--')||RESERVED.has(value))fail(400,'Use 3–30 lowercase letters, numbers, or single hyphens, starting with a letter. Choose another name if reserved.');return value;}
 const CLIENT_EVENTS=new Set(['composition_opened','score_transposed','playback_started','score_exported']);
 const SERVER_EVENTS=new Set(['composition_saved','project_created']);

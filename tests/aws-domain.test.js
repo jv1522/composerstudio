@@ -38,7 +38,7 @@ test('username claims are unique, immutable, and safe for workspace routing',asy
  const {call}=fixture();await call('alice','PUT','/profile',{username:'violin-player'});
  await assert.rejects(call('bob','PUT','/profile',{username:'violin-player'}),e=>e.status===409);
  await assert.rejects(call('alice','PUT','/profile',{username:'new-name'}),e=>e.status===409);
- for(const bad of ['admin','a','a/b','UPPER','hello--world','hello-'])assert.throws(()=>checkedUsername(bad));
+ for(const bad of ['admin','a','a/b','UPPER','hello--world','hello-','vendor','u','assets'])assert.throws(()=>checkedUsername(bad));
  assert.equal((await call('alice','GET','/profile')).profile.username,'violin-player');
 });
 test('invalid or oversized compositions do not change cloud data',async()=>{

@@ -7,7 +7,7 @@ Prepared November 29, 2026. The source and local build are ready for account con
 - Independent HTTPS app on Amplify's default domain. A custom product domain can be attached later.
 - Google-only sign-in through Cognito using authorization code + PKCE. Browser client has no secret.
 - Private projects and compositions in DynamoDB. API ownership always comes from the verified Cognito subject, never a submitted username or user ID.
-- Unique username and private `/u/username` workspace. This is a routing convenience, not a public profile or a tenant authorization boundary. Wildcard subdomains are a later domain/DNS change.
+- Unique username and private `/username` workspace (legacy `/u/username` still routes). This is a routing convenience, not a public profile or a tenant authorization boundary. Wildcard subdomains are a later domain/DNS change.
 - Revision checks prevent stale writes across tabs/devices. Drafts remain local and are separated by signed-in user; saved projects sync to the cloud.
 - Feature metadata through SQS and Lambda into partitioned gzip JSON in private S3. No composition text, composer names, or email addresses are emitted into analytics.
 - Glue raw table with date partition projection, Athena workgroup with a 100 MiB per-query limit, logs, DLQ alarm and API error alarm.
