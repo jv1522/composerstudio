@@ -238,6 +238,27 @@ Status Deployment reported by the script. Change set contents were not shared, s
 
 The deploy command was rerun with --custom-domain composerstudio.net and --apply. The script printed the Amplify default URL as deployed. Not yet verified: that the Cognito client and API CORS now accept the custom origin, the Google OAuth origin, the Amplify domain association and DNS records, and sign-in on composerstudio.net.
 
+## Step nineteen Cognito callback check
+
+Status Verified by the user in CloudShell.
+
+describe-user-pool-client on the browser client showed CallbackURLs and LogoutURLs of https://composerstudio.net/ and the Amplify default URL. This confirms the step eighteen redeploy applied the custom domain to Cognito. An earlier redirect_mismatch error on the Cognito sign-in page came from starting sign-in on an origin that was not in this list, such as www.
+
+## Step twenty Amplify custom domain and Squarespace DNS
+
+Status Reported by the user from the Amplify console and Squarespace; public DNS and HTTPS verified by the assistant with dig and curl.
+
+- The domain was added to Amplify with manual DNS configuration (no Route 53 hosted zone). Amplify issued a managed certificate and showed the domain as Available. Amplify itself redirects www to the root domain.
+- Squarespace DNS: the Squarespace Defaults preset conflicted with the Amplify records and was deleted. Domain Connect and Email Security (SPF -all, DMARC reject) presets were kept. Custom records: a certificate validation CNAME, CNAME www to the CloudFront name, and ALIAS @ to the same CloudFront name. DNSSEC is off, which Squarespace requires for ALIAS records.
+- Squarespace only showed the root record after a delay. Until then the root had no public answer (NOERROR with zero answers) while www resolved, and browsers cached NXDOMAIN. Once published, public resolvers returned CloudFront addresses and HTTPS on the root returned 200 with the cloud configuration.
+- The Amplify rewrites page was also edited by hand to add a www 301. This is not in the stack and the next deploy overwrites it; it is redundant because Amplify already redirects www.
+
+## Step twenty-one Sign-in on the custom domain
+
+Status Reported by the user: the app works at https://composerstudio.net.
+
+An earlier local-only page was a stale browser cache; the default Amplify URL served the real cloud configuration throughout. Not yet verified: the SNS email subscription, the two-account isolation test, the username path /violinvanga, and that the account is still on the FREE plan.
+
 ## Note Free plan terms from the AWS welcome email
 
 Status Recorded from a screenshot supplied by the user.
