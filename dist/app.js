@@ -1,4 +1,5 @@
 import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=22';
+import {playNote} from './instrument.js?v=1';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createArrangementEditor} from './arrangement-ui.js?v=17';
 import {createScoreView} from './score-layout.js?v=24';
@@ -207,7 +208,7 @@ async function play(){
     // Follow the finite play order; merge tied fragments within each section visit.
     for(const event of currentScore.performance.events){
       const offset=event.start/4*beatSeconds,duration=event.units/4*beatSeconds;
-      if(!event.rest){const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();oscillator.type='triangle';oscillator.frequency.value=440*2**((event.pitch.midi-69)/12);gain.gain.setValueAtTime(0,start+offset);gain.gain.linearRampToValueAtTime(.18,start+offset+.012);gain.gain.setValueAtTime(.13,start+offset+Math.max(.013,duration-.04));gain.gain.linearRampToValueAtTime(0,start+offset+duration);oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(start+offset);oscillator.stop(start+offset+duration+.01);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};session.oscillators.push(oscillator);}
+      if(!event.rest){session.oscillators.push(playNote(audioContext,{midi:event.pitch.midi,when:start+offset,duration}));}
       session.timers.push(setTimeout(()=>{if(session.stopped)return;const context=event.sectionId?`[${rehearsalLabels(currentScore.arrangement).get(event.sectionId)}] · `:'';$('playback-status').textContent=context+(event.rest?'Rest':`${dottedLabelText(event,currentScore.labels==='none'?'swara':currentScore.labels)} · ${displayPitch(event.pitch)}`);const matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),matches(r));scoreView.follow(renderedNotes.find(matches)?.note.getSVGElement());},(offset+.1)*1000));
     }
     session.timers.push(setTimeout(stopPlayback,(currentScore.performance.totalUnits/4*beatSeconds+.2)*1000));
