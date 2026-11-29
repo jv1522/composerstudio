@@ -194,7 +194,7 @@ function generate({quiet=false}={}){
 function renderEmpty(){
   scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Add your notes, then create your sheet music.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
 }
-function stopPlayback(){if(!playSession)return;playSession.stopped=true;for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession=null;for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),false);$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
+function stopPlayback(){if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession=null;for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),false);$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
 async function play(){
   if(playSession){stopPlayback();return;}
   if((dirty||!currentScore)&&!generate({quiet:true}))return;
@@ -202,16 +202,28 @@ async function play(){
     const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)throw new Error('Audio playback is not supported in this browser. You can export MIDI instead.');
     cloud.track('playback_started',{scale:currentScore.key,notation:currentScore.inputNotation,tempo:currentScore.tempo});
     audioContext??=new AudioContext();await audioContext.resume();
-    const session={stopped:false,timers:[],oscillators:[]};playSession=session;
+    const session={stopped:false,timers:[],oscillators:[],cues:[],lit:[],frame:0};playSession=session;
     const start=audioContext.currentTime+.1,beatSeconds=60/currentScore.tempo;
     $('play').classList.add('playing');$('play').innerHTML='<svg><use href="#i-stop"/></svg><span>Stop</span>';$('playback-status').hidden=false;$('playback-status').textContent='Playing your score…';
     // Follow the finite play order; merge tied fragments within each section visit.
     for(const event of currentScore.performance.events){
       const offset=event.start/4*beatSeconds,duration=event.units/4*beatSeconds;
       if(!event.rest){session.oscillators.push(playNote(audioContext,{midi:event.pitch.midi,when:start+offset,duration}));}
-      session.timers.push(setTimeout(()=>{if(session.stopped)return;const context=event.sectionId?`[${rehearsalLabels(currentScore.arrangement).get(event.sectionId)}] · `:'';$('playback-status').textContent=context+(event.rest?'Rest':`${dottedLabelText(event,currentScore.labels==='none'?'swara':currentScore.labels)} · ${displayPitch(event.pitch)}`);const matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));for(const r of renderedNotes)highlightPlayedNote(r.note.getSVGElement(),matches(r));scoreView.follow(renderedNotes.find(matches)?.note.getSVGElement());},(offset+.1)*1000));
+      session.cues.push({at:start+offset,event});
     }
-    session.timers.push(setTimeout(stopPlayback,(currentScore.performance.totalUnits/4*beatSeconds+.2)*1000));
+    // Cues follow the audio clock (minus output latency) so the highlight lands with the heard note.
+    const endAt=start+currentScore.performance.totalUnits/4*beatSeconds+.2,labelFor=event=>{const context=event.sectionId?`[${rehearsalLabels(currentScore.arrangement).get(event.sectionId)}] · `:'';return context+(event.rest?'Rest':`${dottedLabelText(event,currentScore.labels==='none'?'swara':currentScore.labels)} · ${displayPitch(event.pitch)}`);};
+    let next=0;const tick=()=>{
+      if(session.stopped)return;
+      const heard=audioContext.currentTime-(audioContext.outputLatency||audioContext.baseLatency||0)+.008;
+      let cue=null;while(next<session.cues.length&&session.cues[next].at<=heard)cue=session.cues[next++];
+      if(cue){const event=cue.event,matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));
+        for(const node of session.lit)highlightPlayedNote(node,false);session.lit=[];
+        for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();highlightPlayedNote(node,true);session.lit.push(node);}
+        $('playback-status').textContent=labelFor(event);scoreView.follow(session.lit[0]);}
+      if(audioContext.currentTime>=endAt){stopPlayback();return;}
+      session.frame=requestAnimationFrame(tick);};
+    session.frame=requestAnimationFrame(tick);
   }catch(error){stopPlayback();toast(error.message||'Audio could not start. Please try again.');}
 }
 function download(data,filename,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
