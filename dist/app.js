@@ -198,7 +198,7 @@ function generate({quiet=false}={}){
 function renderEmpty(){
   scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Add your notes, then create your sheet music.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
 }
-function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
+function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');for(const n of playSession.lit||[])highlightPlayedNote(n,false);playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
 async function play(){
   if(playSession){stopPlayback();return;}
   if((dirty||!currentScore)&&!generate({quiet:true}))return;
@@ -234,8 +234,9 @@ async function play(){
           box.beats.forEach((el,i)=>el.classList.toggle('current',i===beatCue.beat));}}
       let cue=null;while(next<session.cues.length&&session.cues[next].at<=heard)cue=session.cues[next++];
       if(cue){const event=cue.event,matches=r=>r.part.id===event.id&&(!r.visits||r.visits.includes(event.visit));
+        for(const n of session.lit||[])highlightPlayedNote(n,false);
         session.lit=[];
-        for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();node.classList.remove('unrevealed');session.lit.push(node);const system=node.closest('[data-score-system]');reached.set(system,Math.max(reached.get(system)||0,node.getBoundingClientRect().right));}
+        for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();node.classList.remove('unrevealed');highlightPlayedNote(node,true);session.lit.push(node);const system=node.closest('[data-score-system]');reached.set(system,Math.max(reached.get(system)||0,node.getBoundingClientRect().right));}
         for(const j of joins)if(j.el.classList.contains('unrevealed')&&(reached.get(j.system)||0)>=j.right-1)j.el.classList.remove('unrevealed');
         scoreView.follow(session.lit[0]);}
       if(audioContext.currentTime>=endAt){stopPlayback();return;}
