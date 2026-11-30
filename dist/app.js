@@ -2,7 +2,7 @@ import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeSco
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createArrangementEditor} from './arrangement-ui.js?v=17';
-import {createScoreView} from './score-layout.js?v=27';
+import {createScoreView} from './score-layout.js?v=28';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=17';
 import {openCloudSession} from './cloud-session.js';

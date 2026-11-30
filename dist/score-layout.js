@@ -99,8 +99,9 @@ export function createScoreView({viewport,content,printRoot}){
       if(note.left<viewport.scrollLeft+12||note.right>viewport.scrollLeft+view.width-12)glide(viewport.scrollTop,Math.max(0,note.left-view.width*.2));
       if(system===lastSystem)return;lastSystem=system;
       const box=abs(system),top=viewport.scrollTop;
-      if(box.top>=top+8&&box.bottom<=top+view.height-8)return;
-      glide(Math.max(0,box.top-view.height*.12),viewport.scrollLeft);
+      const target=Math.max(0,box.top-(box.bottom-box.top)*2);
+      if(Math.abs(target-top)<8)return;
+      glide(target,viewport.scrollLeft);
     },
     resetFollow(){lastSystem=null;cancelAnimationFrame(glideFrame);}
   };
