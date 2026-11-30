@@ -98,11 +98,12 @@ export function createScoreView({viewport,content,printRoot}){
       const note=abs(element);
       if(note.left<viewport.scrollLeft+12||note.right>viewport.scrollLeft+view.width-12)glide(viewport.scrollTop,Math.max(0,note.left-view.width*.2));
       if(system===lastSystem)return;lastSystem=system;
+      content.style.paddingBottom=`${Math.round(view.height)}px`;
       const box=abs(system),top=viewport.scrollTop;
-      const target=Math.max(0,box.top-(box.bottom-box.top)*2);
+      const h=box.bottom-box.top,target=Math.max(0,box.top-Math.min(h*2,Math.max(0,view.height-h*1.6)));
       if(Math.abs(target-top)<8)return;
       glide(target,viewport.scrollLeft);
     },
-    resetFollow(){lastSystem=null;cancelAnimationFrame(glideFrame);}
+    resetFollow(){lastSystem=null;content.style.paddingBottom='';cancelAnimationFrame(glideFrame);}
   };
 }
