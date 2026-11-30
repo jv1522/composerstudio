@@ -43,3 +43,4 @@
 
 .score-viewport,#score-pages{overflow-anchor:none}
 .reveal-play .vf-stavenote,.reveal-play .vf-beam,.reveal-play .vf-curve,.reveal-play .vf-stavetie{transition:opacity .28s ease-out}.reveal-play .unrevealed{opacity:0}.reveal-play .bar-overlay{display:none!important}
+.score-page .playback-halo{display:none!important}
