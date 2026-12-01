@@ -1,7 +1,7 @@
 import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=22';
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
-import {createArrangementEditor} from './arrangement-ui.js?v=17';
+import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=17';
@@ -17,18 +17,19 @@ let renderedNotes=[],barBoxes=[],currentInputNotation='swara',currentInputKey='D
 let arrangementEditor,libraryUI;
 const scoreView=createScoreView({viewport:$('score-viewport'),content:$('score-pages'),printRoot:$('print-score')});
 const fieldElement=id=>$(id==='input'?'notes':id);
-const readForm=()=>({...Object.fromEntries(fields.map(id=>[id,id==='composerName'?fieldElement(id).value.trim():fieldElement(id).value])),arrangement:arrangementEditor?.get()??emptyArrangement()});
+const readFields=()=>Object.fromEntries(fields.map(id=>[id,id==='composerName'?fieldElement(id).value.trim():fieldElement(id).value]));
+const readForm=()=>({...readFields(),arrangement:arrangementEditor?.get()??emptyArrangement()});
 const scoreConfig=score=>({...Object.fromEntries(fields.map(id=>[id,score[id]])),arrangement:score.arrangement??emptyArrangement()});
 function setForm(config){for(const id of fields)fieldElement(id).value=config[id]??initial[id];arrangementEditor.set(config.arrangement);currentInputNotation=$('inputNotation').value;currentInputKey=$('key').value;updateCount();updatePaletteMapping(readForm());}
-function showError(message){$('error').textContent=message;$('error').hidden=false;$('arrangement-error').textContent=message;$('arrangement-error').hidden=false;}
-arrangementEditor=createArrangementEditor($('arrangement-panel'),{scoreForLines:()=>compileScore({...readForm(),arrangement:emptyArrangement()}),onChange:changed,onApply:()=>{if(generate({quiet:true}))toast('Arrangement applied. Listen follows your play order.');},onError:showError});
+function showError(message){$('error').textContent=message;$('error').hidden=false;}
+arrangementEditor=createArrangementEditor($('arrangement-panel'),{scoreForLines:()=>compileScore({...readFields(),arrangement:emptyArrangement()}),barsPerLine:()=>Number($('barsPerLine').value),onChange:()=>{$('error').hidden=true;changed();}});
 const displayPitch=p=>p.name.replace('#','♯').replace('b','♭')+p.octave;
 const displayKey=key=>key.replace('#','♯').replace('b','♭');
 $('score-scale').replaceChildren(...[...$('key').options].map(option=>{const copy=option.cloneNode(true);copy.value=option.value;copy.textContent=`${option.textContent} major`;return copy;}));
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function updateCount(){const count=$('notes').value.trim().split(/\s+|\|+/).filter(Boolean).length;$('token-count').textContent=`${count} ${count===1?'note':'notes'}`;}
 function persist(){try{draftStorage.setItem(storageKey,JSON.stringify({draft:readForm(),rendered:currentScore?scoreConfig(currentScore):null}));$('save-status').innerHTML='<svg><use href="#i-check"/></svg>Draft saved on this device';}catch{$('save-status').textContent='Storage unavailable';$('save-status').title='Export a score project to save a copy.';}libraryUI?.refreshCurrent();}
-function changed(){dirty=true;$('pending').hidden=false;$('save-status').textContent='Saving…';updateCount();clearTimeout(saveTimer);saveTimer=setTimeout(persist,300);}
+function changed(){arrangementEditor?.refresh();dirty=true;$('pending').hidden=false;$('save-status').textContent='Saving…';updateCount();clearTimeout(saveTimer);saveTimer=setTimeout(persist,300);}
 function updatePaletteMapping(config){
   const notes=scaleMapping(config.key,Number(config.octave)),mode=config.inputNotation||'swara';
   $('score-scale').value=config.key;
@@ -189,9 +190,10 @@ function render(score){
   updatePaletteMapping(readForm());
 }
 function commitScore(compiled){
-  stopPlayback();render(compiled);currentScore=compiled;arrangementEditor.set(compiled.arrangement);dirty=false;$('pending').hidden=true;$('error').hidden=true;$('arrangement-error').hidden=true;$('notes').removeAttribute('aria-invalid');clearTimeout(saveTimer);persist();
+  stopPlayback();render(compiled);currentScore=compiled;arrangementEditor.set(compiled.arrangement);dirty=false;$('pending').hidden=true;$('error').hidden=true;$('notes').removeAttribute('aria-invalid');clearTimeout(saveTimer);persist();
 }
 function generate({quiet=false}={}){
+  const orderProblem=arrangementEditor.problem();if(orderProblem){showError(orderProblem);return false;}
   try{commitScore(compileScore(readForm()));if(!quiet)toast('Your sheet music is ready.');return true;}
   catch(error){showError(error.message);$('notes').setAttribute('aria-invalid','true');return false;}
 }
@@ -264,14 +266,12 @@ $('score-form').addEventListener('submit',event=>{event.preventDefault();generat
 for(const id of fields)fieldElement(id).addEventListener('input',()=>{
   if(id==='inputNotation'){changeInputNotation();return;}
   if(id==='key'){changeScale($('key').value);return;}
-  if(id==='barsPerLine'){stopPlayback();if(currentScore){currentScore.barsPerLine=Number($('barsPerLine').value);render(currentScore);}persist();}
+  if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();if(currentScore&&!dirty)generate({quiet:true});else changed();}
   else if(id==='labels'&&currentScore&&!dirty){stopPlayback();currentScore.labels=$('labels').value;render(currentScore);persist();}
   else{changed();if(id==='octave')updatePaletteMapping(readForm());}
 });
 $('score-scale').addEventListener('input',event=>changeScale(event.target.value));
 $('play').addEventListener('click',play);
-$('open-arrangement').addEventListener('click',()=>{const panel=$('arrangement-panel');panel.open=true;panel.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest',inline:'nearest'});$('arrangement-enabled').focus({preventScroll:true});});
-$('arrangement-panel').addEventListener('toggle',()=>{$('open-arrangement').setAttribute('aria-expanded',String($('arrangement-panel').open));scoreView.fit();});
 $('notes').addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();generate();}});
 document.querySelectorAll('[data-note]').forEach(button=>button.addEventListener('click',()=>{const editor=$('notes'),start=editor.selectionStart,end=editor.selectionEnd,token=button.dataset.note;const before=editor.value.slice(0,start),after=editor.value.slice(end);const text=(before&&!/\s$/.test(before)?' ':'')+token+(after&&!/^\s/.test(after)?' ':'');editor.setRangeText(text,start,end,'end');editor.focus();changed();}));
 $('load-example').addEventListener('click',()=>{libraryUI?.detach();setForm({...readForm(),...initial,title:'Morning light'});generate({quiet:true});toast('D-major practice example loaded.');});
