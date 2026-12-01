@@ -191,3 +191,4 @@ body[data-view="projects"] .save-status{display:none}
 .order-field{margin:0 0 4px}.order-field .input-hint{margin:4px 0 0}.order-field #play-order{text-transform:uppercase;letter-spacing:2px}.order-field .error{margin-top:6px}
 .field-grid:has(.bars-select){grid-template-columns:1fr}
 .order-field .optional-label{display:inline;position:static;margin-left:6px;font-size:11px;color:#907458;font-weight:400}.order-field{margin-top:10px}
+@media(min-width:981px){.workspace{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch}.composer{position:static;max-height:none;overflow:visible;display:flex;flex-direction:column}.composer #score-form{flex:1}.composer-footer{margin-top:auto}.preview-section{position:static}}
