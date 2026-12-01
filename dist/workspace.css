@@ -192,3 +192,4 @@ body[data-view="projects"] .save-status{display:none}
 .field-grid:has(.bars-select){grid-template-columns:1fr}
 .order-field .optional-label{display:inline;position:static;margin-left:6px;font-size:11px;color:#907458;font-weight:400}.order-field{margin-top:10px}
 @media(min-width:981px){.workspace{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch}.composer{position:static;max-height:none;overflow:visible;display:flex;flex-direction:column}.composer #score-form{flex:1}.composer-footer{margin-top:auto}.preview-section{position:static}}
+@media(min-width:981px){.composer .generate{position:sticky;bottom:12px;z-index:3;box-shadow:0 -10px 14px -6px #f4e8d1,0 6px 16px #3a210c40}}
