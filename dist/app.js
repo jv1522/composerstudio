@@ -3,6 +3,7 @@ import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
 import {installDottedValue,createNoteCursor,formatLines,visibleChars} from './note-text.js?v=9';
+import {scheduleBacking,scheduleMood,tonicPitchClass} from './backing.js?v=2';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
@@ -276,6 +277,10 @@ async function play(){
     const unitsPerBeat=currentScore.denominator===8&&currentScore.numerator%3===0?6:16/currentScore.denominator,bars=[],beatCues=[];
     let position=0;currentScore.performance.measures.forEach((measure,index)=>{const units=measure.notes.reduce((sum,note)=>sum+note.units,0);bars.push({sourceIndex:measure.sourceIndex});
       for(let beat=0;beat*unitsPerBeat<units;beat++)beatCues.push({at:start+(position+beat*unitsPerBeat)/4*beatSeconds,bar:index,beat});position+=units;});
+    session.oscillators.push(...scheduleBacking(audioContext,{mode:$('backing').value,beats:beatCues,beatSeconds:unitsPerBeat/4*beatSeconds,beatsPerBar:Math.round(currentScore.performance.measures[0]?.notes.reduce((t,n)=>t+n.units,0)/unitsPerBeat)||currentScore.numerator}));
+    const barSpans=currentScore.performance.measures.map((measure,index)=>{const at=beatCues.find(c=>c.bar===index&&c.beat===0).at;
+      return {at,end:(beatCues.find(c=>c.bar===index+1&&c.beat===0)?.at)??endAt-.2,notes:measure.notes.filter(n=>!n.rest).map(n=>({pc:n.pitch.midi%12,units:n.units}))};});
+    session.oscillators.push(...scheduleMood(audioContext,{mood:$('mood').value,bars:barSpans,beats:beatCues,beatSeconds:unitsPerBeat/4*beatSeconds,tonicPc:tonicPitchClass(KEYS[currentScore.key][0])}));
     let next=0,nextBeat=0;const tick=()=>{
       if(session.stopped)return;
       const heard=audioContext.currentTime-(audioContext.outputLatency||audioContext.baseLatency||0)+.008;
