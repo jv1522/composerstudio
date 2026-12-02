@@ -16,6 +16,7 @@ export function createNoteCursor(textarea,{onChange}){
   const wrap=document.createElement('div');wrap.className='note-box';
   const mirror=document.createElement('div');mirror.className='note-mirror';mirror.setAttribute('aria-hidden','true');
   const inner=document.createElement('div');mirror.append(inner);
+  textarea.setAttribute('wrap','off');
   mirror.style.color=getComputedStyle(textarea).color;
   textarea.before(wrap);wrap.append(textarea,mirror);
   // The octave dot and its letter are drawn in colour over the (transparent) textarea text.
@@ -41,7 +42,7 @@ export function createNoteCursor(textarea,{onChange}){
     inner.replaceChildren();
     if(span){const mark=document.createElement('mark');addText(inner,text.slice(0,span.start));addText(mark,span.text);inner.append(mark);addText(inner,text.slice(span.end)+'\n');}
     else addText(inner,text+'\n');
-    inner.style.transform=`translateY(${-textarea.scrollTop}px)`;
+    inner.style.transform=`translate(${-textarea.scrollLeft}px,${-textarea.scrollTop}px)`;inner.style.width='max-content';inner.style.minWidth='100%';
   }
   for(const type of ['input','click','keyup','focus','blur','select','scroll'])textarea.addEventListener(type,()=>requestAnimationFrame(paint));
   new ResizeObserver(paint).observe(textarea);
