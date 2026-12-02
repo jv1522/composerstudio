@@ -27,7 +27,27 @@ export function inputNoteFor(swara,shift=0,key='D',mode='swara',accidental=0){
   const name=mode==='western'?(accidental?pitchFor(swara,0,key,4,accidental).name:KEYS[key][degree]):(mode==='solfege'?SOLFEGE[degree]:swara)+(accidental?'#':'');
   return name+(shift?`(${shift>0?'+':''}${shift})`:'');
 }
+const OCTAVE_MARKS={'\u0307':1,'\u0308':2,'\u0323':-1,'\u0324':-2};
+export function octaveMarks(shift){
+  const count=Math.abs(shift),above=shift>0,two=above?'\u0308':'\u0324',one=above?'\u0307':'\u0323';
+  return two.repeat(Math.floor(count/2))+(count%2?one:'');
+}
+// Dots over (or under) a note name stand for octave shifts: sȧ is sa(+1).
+export function displayTokens(text){
+  return String(text).replace(/([a-z]+)([#♯])?\(([+-]?\d+)\)/gi,(all,name,accidental,shift)=>name+octaveMarks(Number(shift))+(accidental||''));
+}
+export function shiftTokenOctave(token,delta){
+  const decomposed=token.normalize('NFD');let marked=0;
+  for(const char of decomposed)marked+=OCTAVE_MARKS[char]||0;
+  const match=/^([a-z#♯♭]+)(?:\(([+-]?\d+)\))?(:.*)?$/i.exec(decomposed.replace(/[\u0300-\u036f]/g,''));
+  if(!match||/^(rest|-)$/i.test(match[1]))return null;
+  const total=Math.max(-4,Math.min(4,marked+Number(match[2]||0)+delta)),parts=/^(.*?)([#♯])?$/.exec(match[1]);
+  return parts[1]+octaveMarks(total)+(parts[2]||'')+(match[3]||'');
+}
 function parseInputToken(token,mode,key){
+  const decomposed=token.normalize('NFD');let markShift=0;
+  for(const char of decomposed)markShift+=OCTAVE_MARKS[char]||0;
+  token=decomposed.replace(/[\u0300-\u036f]/g,'');
   const match=/^([a-z#♯♭]+|-)(?:\(([+-]?\d+)\))?(?::(\d+(?:\.\d+)?|\.\d+|\d+\/\d+))?$/i.exec(token);
   const examples=mode==='western'?KEYS[key].join(' '):mode==='solfege'?SOLFEGE.join(' '):SWARAS.join(' ');
   const invalid=()=>new Error(`“${token}” is not a recognized note in this input system. Use ${examples}, (+1) for a higher octave, or rest.`);
@@ -51,7 +71,7 @@ function parseInputToken(token,mode,key){
     }
     if(degree<0)throw invalid();
   }
-  return {swara:rest?'rest':SWARAS[degree],rest,shift:Number(match[2]||0),value:match[3],rawName:match[1],accidental};
+  return {swara:rest?'rest':SWARAS[degree],rest,shift:Number(match[2]||0)+markShift,value:match[3],rawName:match[1],accidental};
 }
 export function convertInputNotation(input,from='swara',to='swara',key='D'){
   checkedNotation(from);checkedNotation(to);if(!KEYS[key])throw new Error('Choose a tonic from the list.');

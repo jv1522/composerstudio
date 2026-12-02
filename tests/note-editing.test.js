@@ -15,3 +15,13 @@ test('a long note offers splits that keep its total length',()=>{
   assert.deepEqual(splitOptions(4),[]);
   assert.deepEqual(splitTokens(['sa:4','ri'],0,[8,8]),['sa:2','sa:2','ri']);
 });
+import {displayTokens,shiftTokenOctave} from '../dist/core.js';
+test('octave dots replace (+n) in the text box and still compile',()=>{
+  const shown=displayTokens('sa(+1) ri#(-2):2 ga');
+  assert.notEqual(shown,'sa(+1) ri#(-2):2 ga');
+  const events=compileScore({...base,input:shown}).events;
+  assert.deepEqual(events.map(e=>[e.swara,e.octaveShift,!!e.accidental]),[['sa',1,false],['ri',-2,true],['ga',0,false]]);
+  assert.equal(displayTokens(shiftTokenOctave('sa',1)),shiftTokenOctave('sa(+1)',0));
+  assert.equal(shiftTokenOctave(shiftTokenOctave('sa',1),-1),'sa');
+  assert.equal(shiftTokenOctave('rest',1),null);
+});

@@ -1,7 +1,8 @@
-import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=23';
+import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=24';
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
+import {installDottedValue,createNoteCursor} from './note-text.js?v=1';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
@@ -229,6 +230,7 @@ function removeLast(){
   while(tokens.at(-1)==='|')tokens.pop();tokens.pop();while(tokens.at(-1)==='|')tokens.pop();
   $('notes').value=tokens.join(' ');entryChanged();revealEnd();
 }
+installDottedValue($('notes'));createNoteCursor($('notes'),{onChange:()=>entryChanged()});
 createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;$('notes').value=text;entryChanged();$('score-viewport').scrollTop=keep;},notify:toast});
 piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
 document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});

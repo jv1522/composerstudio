@@ -1,4 +1,4 @@
-import {SWARAS,pitchFor,inputNoteFor,dottedLabelText} from './core.js?v=23';
+import {SWARAS,pitchFor,inputNoteFor,dottedLabelText} from './core.js?v=24';
 // A chromatic piano starting at Sa. The Q/number row is the main (lowest) range; the Z row continues above it.
 const LOWER=['z','s','x','d','c','v','g','b','h','n','j','m'];
 const UPPER=['q','2','w','3','e','r','5','t','6','y','7','u','i','9','o','0','p'];
