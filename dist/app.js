@@ -1,7 +1,7 @@
-import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=22';
+import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=23';
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
-import {createPiano} from './keyboard.js?v=1';
+import {createPiano} from './keyboard.js?v=2';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
@@ -129,6 +129,10 @@ function render(score){
         const writtenParts=measure.notes;
         const notes=writtenParts.map(part=>{
           const note=new VF.StaveNote({clef:'treble',keys:[part.rest?'b/4':part.pitch.vexKey],duration:vexDuration(part),auto_stem:true});
+          if(!part.rest&&part.accidental){
+            const signature=(KEYS[score.key]||[]).find(name=>name[0]===part.pitch.step),signed=signature?(signature[1]==='#'?1:signature[1]==='b'?-1:0):0;
+            if(signed!==part.pitch.alter)note.addModifier(new VF.Accidental(part.pitch.alter>0?'#':part.pitch.alter<0?'b':'n'));
+          }
           if(part.duration.dot)VF.Dot.buildAndAttach([note],{all:true});
           if(!part.rest&&part.first&&score.labels!=='none'){
             const label=noteLabel(part,score.labels);
@@ -217,11 +221,12 @@ function entryChanged(){
   if(!$('notes').value.trim()){currentScore=null;renderEmpty();return;}
   generate({quiet:true});
 }
-function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();}
+function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();revealEnd();}
+function revealEnd(){requestAnimationFrame(()=>requestAnimationFrame(()=>scoreView.scrollToEnd()));}
 function removeLast(){
   stopPlayback();const tokens=$('notes').value.trim().split(/\s+/).filter(Boolean);
   while(tokens.at(-1)==='|')tokens.pop();tokens.pop();while(tokens.at(-1)==='|')tokens.pop();
-  $('notes').value=tokens.join(' ');entryChanged();
+  $('notes').value=tokens.join(' ');entryChanged();revealEnd();
 }
 piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
 document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});

@@ -21,10 +21,10 @@ const INTERVALS = [0,2,4,5,7,9,11];
 const ALIASES = {s:'sa',r:'ri',g:'ga',m:'ma',p:'pa',d:'dha',n:'ni'};
 const FIFTHS = {C:0,Db:-5,D:2,Eb:-3,E:4,F:-1,'F#':6,G:1,Ab:-4,A:3,Bb:-2,B:5};
 function checkedNotation(mode){if(!INPUT_NOTATIONS.includes(mode))throw new Error('Choose Swaras, Solfège, or Western notes for the input.');return mode;}
-export function inputNoteFor(swara,shift=0,key='D',mode='swara'){
+export function inputNoteFor(swara,shift=0,key='D',mode='swara',accidental=0){
   checkedNotation(mode);const degree=SWARAS.indexOf(swara);
   if(degree<0||!KEYS[key])throw new Error('Unknown note or tonic.');
-  const name=mode==='western'?KEYS[key][degree]:mode==='solfege'?SOLFEGE[degree]:swara;
+  const name=mode==='western'?(accidental?pitchFor(swara,0,key,4,accidental).name:KEYS[key][degree]):(mode==='solfege'?SOLFEGE[degree]:swara)+(accidental?'#':'');
   return name+(shift?`(${shift>0?'+':''}${shift})`:'');
 }
 function parseInputToken(token,mode,key){
@@ -32,7 +32,8 @@ function parseInputToken(token,mode,key){
   const examples=mode==='western'?KEYS[key].join(' '):mode==='solfege'?SOLFEGE.join(' '):SWARAS.join(' ');
   const invalid=()=>new Error(`“${token}” is not a recognized note in this input system. Use ${examples}, (+1) for a higher octave, or rest.`);
   if(!match)throw invalid();
-  let raw=match[1].toLowerCase().replace('♯','#').replace('♭','b');
+  let raw=match[1].toLowerCase().replace('♯','#').replace('♭','b'),accidental=0;
+  if(mode!=='western'&&raw.length>1&&raw.endsWith('#')){raw=raw.slice(0,-1);accidental=1;}
   const rest=raw==='rest'||raw==='-';
   if(rest&&match[2])throw new Error('Rests do not have octaves. Use rest:2 for a two-beat rest.');
   let degree=-1;
@@ -43,18 +44,20 @@ function parseInputToken(token,mode,key){
       const western=/^([a-g])([#b]?)$/i.exec(raw);
       if(western){
         const pitchClass=(NATURAL[western[1].toUpperCase()]+(western[2]==='#'?1:western[2]==='b'?-1:0)+12)%12;
-        degree=KEYS[key].findIndex(name=>(NATURAL[name[0]]+(name[1]==='#'?1:name[1]==='b'?-1:0)+12)%12===pitchClass);
+        const pcOf=name=>(NATURAL[name[0]]+(name[1]==='#'?1:name[1]==='b'?-1:0)+12)%12;
+        degree=KEYS[key].findIndex(name=>pcOf(name)===pitchClass);
+        if(degree<0){degree=KEYS[key].findIndex(name=>(pcOf(name)+1)%12===pitchClass);if(degree>=0)accidental=1;}
       }
     }
     if(degree<0)throw invalid();
   }
-  return {swara:rest?'rest':SWARAS[degree],rest,shift:Number(match[2]||0),value:match[3],rawName:match[1]};
+  return {swara:rest?'rest':SWARAS[degree],rest,shift:Number(match[2]||0),value:match[3],rawName:match[1],accidental};
 }
 export function convertInputNotation(input,from='swara',to='swara',key='D'){
   checkedNotation(from);checkedNotation(to);if(!KEYS[key])throw new Error('Choose a tonic from the list.');
   return String(input).replace(/[^\s|]+/g,token=>{
     const note=parseInputToken(token,from,key);
-    return (note.rest?note.rawName:inputNoteFor(note.swara,note.shift,key,to))+(note.value!==undefined?`:${note.value}`:'');
+    return (note.rest?note.rawName:inputNoteFor(note.swara,note.shift,key,to,note.accidental))+(note.value!==undefined?`:${note.value}`:'');
   });
 }
 export const DURATIONS = [
@@ -67,7 +70,7 @@ export const vexDuration = part => part.duration.vex+(part.duration.dot?'d':'')+
 export function noteLabel(part,mode='swara') {
   if(part.rest||mode==='none')return null;
   const octaveShift=part.octaveShift??Number(/\(([+-]?\d+)\)/.exec(part.label||'')?.[1]||0);
-  const text=mode==='western'?part.pitch.name.replace('#','♯').replace('b','♭'):mode==='solfege'?SOLFEGE[SWARAS.indexOf(part.swara)]:part.swara;
+  const text=mode==='western'?part.pitch.name.replace('#','♯').replace('b','♭'):(mode==='solfege'?SOLFEGE[SWARAS.indexOf(part.swara)]:part.swara)+(part.accidental?'♯':'');
   return {text,octaveShift};
 }
 export function dottedLabelText(part,mode='swara') {
@@ -84,14 +87,14 @@ export function layoutRows(measures,barsPerLine=2) {
   for(let index=0;index<measures.length;index+=count)rows.push(measures.slice(index,index+count).map((notes,offset)=>({notes,index:index+offset})));
   return rows;
 }
-export function pitchFor(swara, shift=0, key='D', baseOctave=4) {
+export function pitchFor(swara, shift=0, key='D', baseOctave=4, accidental=0) {
   const degree = SWARAS.indexOf(swara);
   if (degree < 0 || !KEYS[key]) throw new Error('Unknown swara or tonic.');
   const tonic = KEYS[key][0];
   const tonicPC = NATURAL[tonic[0]] + (tonic[1]==='#'?1:tonic[1]==='b'?-1:0);
-  const midi = 12*(Number(baseOctave)+1) + tonicPC + INTERVALS[degree] + shift*12;
+  const midi = 12*(Number(baseOctave)+1) + tonicPC + INTERVALS[degree] + shift*12 + accidental;
   if (midi < 0 || midi > 127) throw new Error('This octave is outside the supported MIDI range (0–127).');
-  const name = KEYS[key][degree];
+  const name = accidental ? ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][((midi%12)+12)%12] : KEYS[key][degree];
   const alteration = name[1]==='#'?1:name[1]==='b'?-1:0;
   const octave = (midi - NATURAL[name[0]] - alteration)/12 - 1;
   return {name,octave,midi,step:name[0],alter:alteration,vexKey:`${name.toLowerCase()}/${octave}`};
@@ -130,13 +133,13 @@ export function compileScore(config) {
       continue;
     }
     let parsed;try{parsed=parseInputToken(token,inputNotation,config.key);}catch(error){throw new Error(`${error.message} (token ${i+1})`);}
-    const {swara,rest,shift,value}=parsed;
+    const {swara,rest,shift,value,accidental}=parsed;
     const beats=value?(value.includes('/')?Number(value.split('/')[0])/Number(value.split('/')[1]):Number(value)):defaultUnits/4;
     const units=beats*4;
     if(!Number.isFinite(units)||!Number.isInteger(units)||units<1||units>128) throw new Error(`“${token}” needs a length from 0.25 to 32 quarter-note beats, in steps of 0.25. Try sa:2 or ri:0.5.`);
-    const pitch=rest?null:pitchFor(swara,shift,config.key,Number(config.octave));
-    const label=rest?'rest':swara+(shift?`(${shift>0?'+':''}${shift})`:'');
-    events.push({id:events.length,swara,label,octaveShift:shift,rest,pitch,units,start:totalUnits});
+    const pitch=rest?null:pitchFor(swara,shift,config.key,Number(config.octave),accidental);
+    const label=rest?'rest':swara+(accidental?'#':'')+(shift?`(${shift>0?'+':''}${shift})`:'');
+    events.push({id:events.length,swara,accidental,label,octaveShift:shift,rest,pitch,units,start:totalUnits});
     totalUnits+=units;
     if(totalUnits>16384) throw new Error('This score is too long. Split it into smaller sections.');
   }

@@ -42,7 +42,11 @@ test('Western input accepts case, Unicode accidentals and equivalent spellings w
   assert.deepEqual(score.events.map(note=>note.pitch.name),['D','E','F#','G','A','B','C#','D']);
   assert.equal(compileScore({...base,inputNotation:'western',input:'Gb Db'}).events[0].swara,'ga');
   assert.equal(compileScore({...base,key:'Bb',inputNotation:'western',input:'b♭ c d e♭ f g a b♭(+1)'}).events[0].pitch.name,'Bb');
-  assert.throws(()=>compileScore({...base,inputNotation:'western',input:'F'}),/recognized note/);
+  assert.throws(()=>compileScore({...base,inputNotation:'western',input:'H'}),/recognized note/);
+  const sharps=compileScore({...base,inputNotation:'western',input:'D# F G#'}).events;
+  assert.deepEqual(sharps.map(note=>[note.swara,note.accidental,note.pitch.name]),[['sa',1,'D#'],['ri',1,'F'],['ma',1,'G#']]);
+  const swaraSharp=compileScore({...base,input:'pa# sa#(+1)'}).events;
+  assert.deepEqual(swaraSharp.map(note=>note.pitch.midi),[70,75]);
   assert.throws(()=>compileScore({...base,inputNotation:'solfege',input:'sa'}),/recognized note/);
 });
 

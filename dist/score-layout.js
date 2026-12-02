@@ -49,7 +49,8 @@ export function createScoreView({viewport,content,printRoot}){
     const summary=viewport.closest('.preview-section')?.querySelector('.score-summary');
     const style=summary?getComputedStyle(summary):null;
     const summaryHeight=summary?summary.getBoundingClientRect().height+parseFloat(style.marginTop||0)+parseFloat(style.marginBottom||0):0;
-    const room=scoreViewportHeight(window.innerHeight,viewport.getBoundingClientRect().top,summaryHeight);
+    const piano=viewport.closest('.preview-section')?.querySelector('.piano'),pianoHeight=piano&&piano.getClientRects().length?piano.getBoundingClientRect().height+parseFloat(getComputedStyle(piano).marginTop||0)+parseFloat(getComputedStyle(piano).marginBottom||0):0;
+    const room=scoreViewportHeight(window.innerHeight,viewport.getBoundingClientRect().top,summaryHeight+pianoHeight);
     if(viewport.style.height!==`${room}px`){viewport.style.height=`${room}px`;viewport.style.maxHeight=`${room}px`;viewport.style.setProperty('--score-view-height',`${room}px`);}
     if(!current||!current.isConnected)return;
     const width=Number(current.dataset.scoreWidth),height=Number(current.dataset.compactHeight);
@@ -90,6 +91,7 @@ export function createScoreView({viewport,content,printRoot}){
   return {
     set(svg){current=svg;refresh();document.fonts.ready.then(()=>{if(current===svg)refresh();});},
     fit:scheduleFit,
+    scrollToEnd(){const top=Math.max(0,viewport.scrollHeight-viewport.clientHeight);if(top-viewport.scrollTop>1)glide(top,viewport.scrollLeft);},
     clear(){current=null;content.style.width='';viewport.scrollTop=0;viewport.scrollLeft=0;printRoot.replaceChildren();scheduleFit();},
     follow(element){if(!element)return;
       // One eased move per staff system, driven by our own frame loop: nothing is re-aimed mid-flight, so the view cannot oscillate.
