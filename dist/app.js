@@ -2,7 +2,7 @@ import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transpo
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
-import {installDottedValue,createNoteCursor} from './note-text.js?v=4';
+import {installDottedValue,createNoteCursor} from './note-text.js?v=5';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';

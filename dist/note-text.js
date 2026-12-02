@@ -21,12 +21,15 @@ export function createNoteCursor(textarea,{onChange}){
   // The octave dot and its letter are drawn in colour over the (transparent) textarea text.
   function addText(parent,text){
     let last=0;
-    for(const match of text.matchAll(/([a-z])([\u0307\u0308\u0323\u0324]+)/gi)){
+    for(const match of text.matchAll(/[^\s|]*[\u0307\u0308\u0323\u0324][^\s|]*/g)){
       parent.append(text.slice(last,match.index));
-      const up=/[\u0307\u0308]/.test(match[2]),dots=document.createElement('span');
-      dots.className=up?'oct-dots oct-up':'oct-dots oct-down';dots.textContent='•'.repeat([...match[2]].reduce((sum,mark)=>sum+(mark==='\u0308'||mark==='\u0324'?2:1),0));
-      parent.append(match[1],dots);
-      last=match.index+match[0].length;
+      const token=match[0],found=/([a-z])([\u0307\u0308\u0323\u0324]+)/i.exec(token);
+      const up=/[\u0307\u0308]/.test(found[2]),pill=document.createElement('span'),dots=document.createElement('span');
+      pill.className=up?'oct-pill oct-up':'oct-pill oct-down';
+      dots.className='oct-dots';dots.textContent='•'.repeat([...found[2]].reduce((sum,mark)=>sum+(mark==='\u0308'||mark==='\u0324'?2:1),0));
+      pill.append(token.slice(0,found.index),found[1],dots,token.slice(found.index+found[0].length));
+      parent.append(pill);
+      last=match.index+token.length;
     }
     parent.append(text.slice(last));
   }
