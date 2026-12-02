@@ -32,20 +32,22 @@ export function octaveMarks(shift){
   const count=Math.abs(shift),above=shift>0,two=above?'\u0308':'\u0324',one=above?'\u0307':'\u0323';
   return two.repeat(Math.floor(count/2))+(count%2?one:'');
 }
+// A dot over a plain i disappears into its own dot, so raised notes use a dotless ı.
+function dotted(name,shift){return (shift>0?name.replace(/i$/i,m=>m==='I'?'I':'\u0131'):name)+octaveMarks(shift)}
 // Dots over (or under) a note name stand for octave shifts: sȧ is sa(+1).
 export function displayTokens(text){
-  return String(text).replace(/([a-z]+)([#♯])?\(([+-]?\d+)\)/gi,(all,name,accidental,shift)=>name+octaveMarks(Number(shift))+(accidental||''));
+  return String(text).replace(/([a-z]+)([#♯])?\(([+-]?\d+)\)/gi,(all,name,accidental,shift)=>dotted(name,Number(shift))+(accidental||''));
 }
 export function shiftTokenOctave(token,delta){
-  const decomposed=token.normalize('NFD');let marked=0;
+  const decomposed=token.replace(/\u0131/g,'i').normalize('NFD');let marked=0;
   for(const char of decomposed)marked+=OCTAVE_MARKS[char]||0;
   const match=/^([a-z#♯♭]+)(?:\(([+-]?\d+)\))?(:.*)?$/i.exec(decomposed.replace(/[\u0300-\u036f]/g,''));
   if(!match||/^(rest|-)$/i.test(match[1]))return null;
   const total=Math.max(-4,Math.min(4,marked+Number(match[2]||0)+delta)),parts=/^(.*?)([#♯])?$/.exec(match[1]);
-  return parts[1]+octaveMarks(total)+(parts[2]||'')+(match[3]||'');
+  return dotted(parts[1],total)+(parts[2]||'')+(match[3]||'');
 }
 function parseInputToken(token,mode,key){
-  const decomposed=token.normalize('NFD');let markShift=0;
+  const decomposed=token.replace(/\u0131/g,'i').normalize('NFD');let markShift=0;
   for(const char of decomposed)markShift+=OCTAVE_MARKS[char]||0;
   token=decomposed.replace(/[\u0300-\u036f]/g,'');
   const match=/^([a-z#♯♭]+|-)(?:\(([+-]?\d+)\))?(?::(\d+(?:\.\d+)?|\.\d+|\d+\/\d+))?$/i.exec(token);
