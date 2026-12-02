@@ -1,10 +1,10 @@
 import {SWARAS,pitchFor,inputNoteFor,dottedLabelText} from './core.js?v=23';
-// A chromatic piano starting at Sa. Computer keys follow the usual piano layout: lower rows for the first octave, the number row octave above.
+// A chromatic piano starting at Sa. The Q/number row is the main (lowest) range; the Z row continues above it.
 const LOWER=['z','s','x','d','c','v','g','b','h','n','j','m'];
 const UPPER=['q','2','w','3','e','r','5','t','6','y','7','u','i','9','o','0','p'];
 const INTERVALS=[0,2,4,5,7,9,11],BLACK=new Set([1,3,6,8,10]);
 const WESTERN=name=>name.replace('#','♯').replace('b','♭');
-const KEYS=[...LOWER,...UPPER];
+const KEYS=[...UPPER,...LOWER];
 function degreeFor(semitone){const step=semitone%12,shift=Math.floor(semitone/12),exact=INTERVALS.indexOf(step);return exact>=0?{swara:SWARAS[exact],accidental:0,shift}:{swara:SWARAS[INTERVALS.indexOf(step-1)],accidental:1,shift};}
 export function createPiano(root,{getConfig,onNote,onRest,onBackspace}){
   const host=root.querySelector('[data-piano-rows]'),byKey=new Map();
