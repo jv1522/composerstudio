@@ -1,0 +1,98 @@
+/* Per-system studio themes. Carnatic keeps the walnut default in application-theme.css.
+   The printed/PDF sheet keeps its antique styling in every theme. */
+html[data-system="solfege"]{
+  --t-bg1:#1d3a3c;--t-bg2:#12292b;--t-glow:#3fb6a738;--t-bar1:#24494b;--t-bar2:#173133;--t-line:#4fb3a6;
+  --t-accent:#f2b36b;--t-accent-soft:#ffd9a8;--t-text:#d9efe9;
+  --t-card1:#fffdf6;--t-card2:#e8f5ee;--t-card-border:#a9d3c3;--t-head-border:#bfe0d2;
+  --t-field:#fbfffd;--t-field-border:#9fcdbd;--t-ink:#1f4a44;--t-muted:#4f7c73;
+  --t-soft:#d4ece1;--t-soft2:#c3e3d6;--t-btn1:#2f9c8a;--t-btn2:#1f7467;--t-btn-hover1:#3cb09d;--t-btn-hover2:#278a7b;
+  --t-controls1:#d9efe6;--t-controls2:#c5e4d7;--t-dialog1:#fbfffb;--t-dialog2:#e3f3ea;
+}
+html[data-system="western"]{
+  --t-bg1:#2a3140;--t-bg2:#171b24;--t-glow:#7f93c230;--t-bar1:#2d3445;--t-bar2:#1c212d;--t-line:#7d8fb8;
+  --t-accent:#9fb4e6;--t-accent-soft:#d5deff;--t-text:#d3d9e8;
+  --t-card1:#fcfcfd;--t-card2:#eceef3;--t-card-border:#bcc3d3;--t-head-border:#d1d6e2;
+  --t-field:#ffffff;--t-field-border:#b6bdcf;--t-ink:#262c3b;--t-muted:#5c657c;
+  --t-soft:#e1e5ee;--t-soft2:#d3d9e6;--t-btn1:#46578a;--t-btn2:#2f3d68;--t-btn-hover1:#566aa3;--t-btn-hover2:#3a4a7a;
+  --t-controls1:#e2e6ef;--t-controls2:#d3d9e6;--t-dialog1:#fdfdfe;--t-dialog2:#e9ecf3;
+}
+html[data-system="solfege"],html[data-system="western"]{background:var(--t-bg2)}
+html[data-system="solfege"] body,html[data-system="western"] body{
+  background:radial-gradient(ellipse at 78% 0%,var(--t-glow),transparent 65%),linear-gradient(125deg,var(--t-bg1),var(--t-bg2) 80%);background-attachment:fixed;
+}
+html[data-system="solfege"] .topbar,html[data-system="western"] .topbar{background:linear-gradient(180deg,var(--t-bar1),var(--t-bar2));border-bottom-color:var(--t-line)}
+html[data-system="solfege"] .brand small,html[data-system="western"] .brand small,
+html[data-system="solfege"] .intro .eyebrow,html[data-system="western"] .intro .eyebrow{color:var(--t-accent)}
+html[data-system="solfege"] .brand-icon,html[data-system="western"] .brand-icon{background:linear-gradient(140deg,var(--t-accent-soft),var(--t-accent));color:var(--t-bar2);border-color:var(--t-accent-soft)}
+html[data-system="solfege"] .nav-active,html[data-system="western"] .nav-active{color:var(--t-accent-soft);border-bottom-color:var(--t-accent)}
+html[data-system="solfege"] .intro h1 span,html[data-system="western"] .intro h1 span,
+html[data-system="solfege"] #pending,html[data-system="western"] #pending{color:var(--t-accent)}
+html[data-system="solfege"] .intro p,html[data-system="western"] .intro p,
+html[data-system="solfege"] .nav-guide,html[data-system="western"] .nav-guide,
+html[data-system="solfege"] .save-status,html[data-system="western"] .save-status,
+html[data-system="solfege"] .score-summary,html[data-system="western"] .score-summary{color:var(--t-text)}
+html[data-system="solfege"] .intro-mark,html[data-system="western"] .intro-mark{color:var(--t-accent)}
+html[data-system="solfege"] .intro-mark i,html[data-system="western"] .intro-mark i{border-color:var(--t-line)}
+html[data-system="solfege"] .intro-mark i:after,html[data-system="western"] .intro-mark i:after{background:var(--t-accent)}
+html[data-system="solfege"] .topbar .button.subtle,html[data-system="western"] .topbar .button.subtle{color:var(--t-accent-soft);border-color:var(--t-line)}
+html[data-system="solfege"] .topbar .button.subtle:hover,html[data-system="western"] .topbar .button.subtle:hover{background:#ffffff14;border-color:var(--t-accent)}
+html[data-system="solfege"] .card,html[data-system="western"] .card,
+html[data-system="solfege"] .arrangement-card,html[data-system="western"] .arrangement-card{background:linear-gradient(150deg,var(--t-card1),var(--t-card2));border-color:var(--t-card-border)}
+html[data-system="solfege"] .panel-heading,html[data-system="western"] .panel-heading{border-bottom-color:var(--t-head-border)}
+html[data-system="solfege"] .panel-heading h2 svg,html[data-system="western"] .panel-heading h2 svg,
+html[data-system="solfege"] .text-button,html[data-system="western"] .text-button,
+html[data-system="solfege"] .arrangement-link,html[data-system="western"] .arrangement-link{color:var(--t-btn1)}
+html[data-system="solfege"] .step-label,html[data-system="western"] .step-label{color:var(--t-btn2);background:var(--t-soft);border-color:var(--t-card-border)}
+html[data-system="solfege"] .field,html[data-system="western"] .field,
+html[data-system="solfege"] .editor-heading,html[data-system="western"] .editor-heading,
+html[data-system="solfege"] .arrangement-card summary,html[data-system="western"] .arrangement-card summary,
+html[data-system="solfege"] .arrangement-body h3,html[data-system="western"] .arrangement-body h3,
+html[data-system="solfege"] dialog,html[data-system="western"] dialog,
+html[data-system="solfege"] .dialog-header h2,html[data-system="western"] .dialog-header h2{color:var(--t-ink)}
+html[data-system="solfege"] dialog p,html[data-system="western"] dialog p,
+html[data-system="solfege"] .input-hint,html[data-system="western"] .input-hint,
+html[data-system="solfege"] .arrangement-intro,html[data-system="western"] .arrangement-intro,
+html[data-system="solfege"] .editor-topline,html[data-system="western"] .editor-topline,
+html[data-system="solfege"] .editor-bottomline,html[data-system="western"] .editor-bottomline{color:var(--t-muted)}
+html[data-system="solfege"] .field input,html[data-system="solfege"] .field select,html[data-system="solfege"] .arrangement-field input,html[data-system="solfege"] .arrangement-field select,
+html[data-system="western"] .field input,html[data-system="western"] .field select,html[data-system="western"] .arrangement-field input,html[data-system="western"] .arrangement-field select{background-color:var(--t-field);border-color:var(--t-field-border);color:var(--t-ink)}
+html[data-system="solfege"] .note-editor,html[data-system="western"] .note-editor{background:var(--t-soft);border-color:var(--t-field-border)}
+html[data-system="solfege"] .note-editor textarea,html[data-system="western"] .note-editor textarea{color:var(--t-ink);caret-color:var(--t-btn1)}
+html[data-system="solfege"] input:focus,html[data-system="solfege"] select:focus,html[data-system="solfege"] textarea:focus,
+html[data-system="western"] input:focus,html[data-system="western"] select:focus,html[data-system="western"] textarea:focus{border-color:var(--t-btn1);box-shadow:0 0 0 3px #ffffff00,0 0 0 3px color-mix(in srgb,var(--t-btn1) 25%,transparent)}
+html[data-system="solfege"] .swara-palette button,html[data-system="western"] .swara-palette button{background:linear-gradient(var(--t-card1),var(--t-soft));border-color:var(--t-field-border);color:var(--t-ink)}
+html[data-system="solfege"] .swara-palette button:hover,html[data-system="western"] .swara-palette button:hover{background:var(--t-soft2);border-color:var(--t-btn1)}
+html[data-system="solfege"] .button,html[data-system="western"] .button{background:var(--t-card1);color:var(--t-ink);border-color:var(--t-field-border)}
+html[data-system="solfege"] .button:hover,html[data-system="western"] .button:hover{background:var(--t-soft);border-color:var(--t-btn1)}
+html[data-system="solfege"] .button.subtle,html[data-system="western"] .button.subtle{background:var(--t-card1);border-color:var(--t-card-border)}
+html[data-system="solfege"] .topbar .button.subtle,html[data-system="western"] .topbar .button.subtle{background:#ffffff08}
+html[data-system="solfege"] .button.primary,html[data-system="western"] .button.primary{background:linear-gradient(180deg,var(--t-btn1),var(--t-btn2));border-color:var(--t-btn2);color:#fff}
+html[data-system="solfege"] .button.primary:hover,html[data-system="western"] .button.primary:hover{background:linear-gradient(180deg,var(--t-btn-hover1),var(--t-btn-hover2))}
+html[data-system="solfege"] .button.dark,html[data-system="western"] .button.dark{background:linear-gradient(180deg,var(--t-accent-soft),var(--t-accent));color:var(--t-bar2);border-color:var(--t-accent)}
+html[data-system="solfege"] .badge,html[data-system="western"] .badge{color:var(--t-accent-soft);border-color:var(--t-line);background:#ffffff14}
+html[data-system="solfege"] .preview-heading h2,html[data-system="western"] .preview-heading h2{color:#fff}
+html[data-system="solfege"] .score-controls,html[data-system="western"] .score-controls{background:linear-gradient(180deg,var(--t-controls1),var(--t-controls2));border-color:var(--t-card-border)}
+html[data-system="solfege"] .composer-footer,html[data-system="western"] .composer-footer{background:var(--t-soft);border-color:var(--t-card-border);color:var(--t-muted)}
+html[data-system="solfege"] .sections-launch,html[data-system="western"] .sections-launch{color:var(--t-btn2);background:var(--t-soft);border-color:var(--t-card-border)}
+html[data-system="solfege"] .export-menu,html[data-system="western"] .export-menu{background:var(--t-card1);border-color:var(--t-card-border)}
+html[data-system="solfege"] .export-menu button,html[data-system="western"] .export-menu button{color:var(--t-ink)}
+html[data-system="solfege"] .export-menu button:hover,html[data-system="western"] .export-menu button:hover{background:var(--t-soft)}
+html[data-system="solfege"] dialog,html[data-system="western"] dialog{background:linear-gradient(150deg,var(--t-dialog1),var(--t-dialog2));border-color:var(--t-card-border)}
+
+/* Topbar system switcher and first-login chooser */
+.system-switch .select-wrap{display:block}
+.system-switch select{height:36px;padding:0 30px 0 12px;border-radius:9px;font:inherit;font-size:13px;color:#f2ddba;background-color:#ffffff08;border:1px solid #97713e}
+html[data-system="solfege"] .system-switch select,html[data-system="western"] .system-switch select{color:var(--t-accent-soft);border-color:var(--t-line)}
+.system-switch select option{color:#2b2018;background:#fff}
+.system-switch .select-wrap:after{border-color:currentColor}
+.system-options{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.system-option{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:16px;border-radius:12px;border:1px solid #cfb48b;background:#fff9e9;color:#4a331d;cursor:pointer;text-align:left;font:inherit}
+.system-option strong{font-family:var(--serif);font-size:19px;font-weight:500}
+.system-option span{font-size:13px;opacity:.8}
+.system-option:hover,.system-option:focus-visible{border-color:#794c2b;box-shadow:0 0 0 3px #794c2b33;outline:none}
+.system-option[data-system="solfege"]{background:#e8f5ee;border-color:#a9d3c3;color:#1f4a44}
+.system-option[data-system="solfege"]:hover,.system-option[data-system="solfege"]:focus-visible{border-color:#1f7467;box-shadow:0 0 0 3px #1f746733}
+.system-option[data-system="western"]{background:#eceef3;border-color:#bcc3d3;color:#262c3b}
+.system-option[data-system="western"]:hover,.system-option[data-system="western"]:focus-visible{border-color:#2f3d68;box-shadow:0 0 0 3px #2f3d6833}
+#system-chooser{max-width:560px}
+@media(max-width:560px){.system-options{grid-template-columns:1fr}}

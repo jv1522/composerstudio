@@ -10,6 +10,7 @@ import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=17';
 import {openCloudSession} from './cloud-session.js';
+import {loadSystem,saveSystem,applySystemTheme} from './system-preference.js?v=1';
 const cloud=await openCloudSession();
 const draftStorage=cloud.storage;
 const $=id=>document.getElementById(id);
@@ -344,6 +345,23 @@ setForm(restored?.draft||{...initial,title:'Untitled composition',input:''});
 try{if(restored?.rendered)currentScore=compileScore(restored.rendered);}catch{currentScore=null;}
 dirty=!currentScore||fields.some(key=>String(readForm()[key])!==String(currentScore[key]))||JSON.stringify(readForm().arrangement)!==JSON.stringify(currentScore.arrangement);
 $('pending').hidden=!dirty;renderEmpty();
+
+const swaraSample=initial.input;
+function applySystem(system,{sync}){
+  applySystemTheme(document.documentElement,system);$('system-select').value=system;
+  initial.inputNotation=initial.labels=system;
+  initial.input=system==='swara'?swaraSample:convertInputNotation(swaraSample,'swara',system,'D');
+  if(!sync)return;
+  for(const id of ['inputNotation','labels'])if($(id).value!==system){$(id).value=system;$(id).dispatchEvent(new Event('input'));}
+}
+function chooseSystem(system){saveSystem(draftStorage,system);applySystem(system,{sync:true});}
+const savedSystem=loadSystem(draftStorage);
+if(savedSystem)applySystem(savedSystem,{sync:!restored?.draft});
+else if(!cloud.publicView){
+  $('system-chooser').addEventListener('click',event=>{const option=event.target.closest('[data-system]');if(!option)return;chooseSystem(option.dataset.system);$('system-chooser').close();});
+  $('system-chooser').showModal();
+}
+$('system-select').addEventListener('input',event=>chooseSystem(event.target.value));
 
 libraryUI=createProjectLibrary({
   getScore:readForm,notify:toast,storage:draftStorage,repository:cloud.repository,
