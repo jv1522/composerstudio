@@ -2,7 +2,7 @@ import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transpo
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
-import {installDottedValue,createNoteCursor,formatLines} from './note-text.js?v=8';
+import {installDottedValue,createNoteCursor,formatLines,visibleChars} from './note-text.js?v=9';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
@@ -237,7 +237,7 @@ function entryChanged(delay=0){
   const apply=()=>{if(!$('notes').value.trim()){currentScore=null;renderEmpty();return;}generate({quiet:true});};
   if(delay)entryTimer=setTimeout(apply,delay);else apply();
 }
-function tidy(){const box=$('notes');if(!currentScore||!box.value.trim())return;const text=formatLines(box.value,currentScore);if(text&&text!==box.value)box.value=text;}
+function tidy(){const box=$('notes');if(!currentScore||!box.value.trim())return;const text=formatLines(box.value,currentScore,visibleChars(box));if(text&&text!==box.value)box.value=text;}
 function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();tidy();revealEnd();}
 function revealEnd(){requestAnimationFrame(()=>requestAnimationFrame(()=>scoreView.scrollToEnd()));}
 function removeLast(){
@@ -245,7 +245,7 @@ function removeLast(){
   while(tokens.at(-1)==='|')tokens.pop();tokens.pop();while(tokens.at(-1)==='|')tokens.pop();
   $('notes').value=tokens.join(' ');entryChanged();tidy();revealEnd();
 }
-installDottedValue($('notes'));$('notes').addEventListener('blur',tidy);createNoteCursor($('notes'),{onChange:()=>entryChanged()});
+installDottedValue($('notes'));$('notes').addEventListener('blur',tidy);new ResizeObserver(()=>{if(document.activeElement!==$('notes'))tidy();}).observe($('notes'));createNoteCursor($('notes'),{onChange:()=>entryChanged()});
 createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;$('notes').value=text;entryChanged();tidy();$('score-viewport').scrollTop=keep;},notify:toast});
 piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
 document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});

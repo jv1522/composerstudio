@@ -61,13 +61,28 @@ export function createNoteCursor(textarea,{onChange}){
 }
 
 // Lay the notes out like the sheet: one text line per staff line, bars divided by |.
-export function formatLines(text,score){
+export function formatLines(text,score,maxChars=0){
   const tokens=String(text).replace(/\|+/g,' ').trim().split(/\s+/).filter(Boolean);
   const barOf=new Map();
   score.measures.forEach((notes,bar)=>{for(const note of notes)if(note.first&&note.id>=0&&!barOf.has(note.id))barOf.set(note.id,bar);});
   if(!tokens.length||barOf.size!==tokens.length)return null;
   const bars=[];tokens.forEach((token,id)=>{const bar=barOf.get(id);(bars[bar]??=[]).push(token);});
-  const lines=[],perLine=Number(score.barsPerLine)||2,filled=bars.filter(Boolean);
-  for(let index=0;index<filled.length;index+=perLine)lines.push(filled.slice(index,index+perLine).map(bar=>bar.join(' ')).join(' | '));
+  const filled=bars.filter(Boolean).map(bar=>bar.join(' ')),lines=[];
+  if(maxChars>0){
+    let line='';
+    for(const bar of filled){const next=line?`${line} | ${bar}`:bar;if(line&&[...next.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].length>maxChars){lines.push(line);line=bar;}else line=next;}
+    if(line)lines.push(line);
+  }else{
+    const perLine=Number(score.barsPerLine)||2;
+    for(let index=0;index<filled.length;index+=perLine)lines.push(filled.slice(index,index+perLine).join(' | '));
+  }
   return lines.join('\n');
+}
+
+// How many characters fit on one line of the box right now.
+export function visibleChars(textarea){
+  const style=getComputedStyle(textarea),context=document.createElement('canvas').getContext('2d');
+  context.font=`${style.fontSize} ${style.fontFamily}`;
+  const width=context.measureText('M').width||8,inner=textarea.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  return Math.max(12,Math.floor(inner/width)-1);
 }
