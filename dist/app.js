@@ -1,6 +1,7 @@
 import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=23';
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
+import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
@@ -189,7 +190,7 @@ function render(score){
   }
   $('score-pages').replaceChildren(root);
   applySheetTheme($('score-pages').querySelector('svg'));
-  scoreView.set($('score-pages').querySelector('svg'));
+  scoreView.set($('score-pages').querySelector('svg'));tagNotes($('score-pages'),renderedNotes);
   const noteCount=score.events.filter(n=>!n.rest).length,restCount=score.events.filter(n=>n.rest).length;
   $('score-stats').textContent=`${noteCount} ${noteCount===1?'note':'notes'}${restCount?` · ${restCount} ${restCount===1?'rest':'rests'}`:''} · ${navigation.measures.length} ${navigation.measures.length===1?'bar':'bars'} · ${score.meter}${score.arrangement.enabled?` · ${score.performance.measures.length} bars played`:''}`;
   $('score-notice').replaceChildren();const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.innerHTML='<use href="#i-check"/>';$('score-notice').append(icon,document.createTextNode(score.padding?`Final bar filled with ${score.padding/4} ${score.padding===4?'beat':'beats'} of rests`:'Ready to practice'));
@@ -228,6 +229,7 @@ function removeLast(){
   while(tokens.at(-1)==='|')tokens.pop();tokens.pop();while(tokens.at(-1)==='|')tokens.pop();
   $('notes').value=tokens.join(' ');entryChanged();revealEnd();
 }
+createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;$('notes').value=text;entryChanged();$('score-viewport').scrollTop=keep;},notify:toast});
 piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
 document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});
 function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');for(const n of playSession.lit||[])highlightPlayedNote(n,false);playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
