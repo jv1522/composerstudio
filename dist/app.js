@@ -2,7 +2,7 @@ import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transpo
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
-import {installDottedValue,createNoteCursor} from './note-text.js?v=5';
+import {installDottedValue,createNoteCursor,formatLines} from './note-text.js?v=6';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
@@ -224,15 +224,16 @@ function entryChanged(){
   if(!$('notes').value.trim()){currentScore=null;renderEmpty();return;}
   generate({quiet:true});
 }
-function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();revealEnd();}
+function tidy(){const box=$('notes');if(!currentScore||!box.value.trim())return;const text=formatLines(box.value,currentScore);if(text&&text!==box.value)box.value=text;}
+function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();tidy();revealEnd();}
 function revealEnd(){requestAnimationFrame(()=>requestAnimationFrame(()=>scoreView.scrollToEnd()));}
 function removeLast(){
   stopPlayback();const tokens=$('notes').value.trim().split(/\s+/).filter(Boolean);
   while(tokens.at(-1)==='|')tokens.pop();tokens.pop();while(tokens.at(-1)==='|')tokens.pop();
-  $('notes').value=tokens.join(' ');entryChanged();revealEnd();
+  $('notes').value=tokens.join(' ');entryChanged();tidy();revealEnd();
 }
-installDottedValue($('notes'));createNoteCursor($('notes'),{onChange:()=>entryChanged()});
-createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;$('notes').value=text;entryChanged();$('score-viewport').scrollTop=keep;},notify:toast});
+installDottedValue($('notes'));$('notes').addEventListener('blur',tidy);createNoteCursor($('notes'),{onChange:()=>entryChanged()});
+createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;$('notes').value=text;entryChanged();tidy();$('score-viewport').scrollTop=keep;},notify:toast});
 piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
 document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});
 function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');for(const n of playSession.lit||[])highlightPlayedNote(n,false);playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
@@ -301,7 +302,7 @@ $('score-form').addEventListener('submit',event=>{event.preventDefault();generat
 for(const id of fields)fieldElement(id).addEventListener('input',()=>{
   if(id==='inputNotation'){changeInputNotation();return;}
   if(id==='key'){changeScale($('key').value);return;}
-  if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();if(!$('notes').value.trim()){changed();renderEmpty();}else if(currentScore&&!dirty)generate({quiet:true});else changed();}
+  if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();if(!$('notes').value.trim()){changed();renderEmpty();}else if(currentScore&&!dirty){generate({quiet:true});tidy();}else changed();}
   else if(id==='labels'&&currentScore&&!dirty){stopPlayback();currentScore.labels=$('labels').value;render(currentScore);persist();}
   else{changed();if(id==='octave')updatePaletteMapping(readForm());}
 });

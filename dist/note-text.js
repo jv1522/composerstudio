@@ -58,3 +58,15 @@ export function createNoteCursor(textarea,{onChange}){
   });
   paint();return {paint};
 }
+
+// Lay the notes out like the sheet: one text line per staff line, bars divided by |.
+export function formatLines(text,score){
+  const tokens=String(text).replace(/\|+/g,' ').trim().split(/\s+/).filter(Boolean);
+  const barOf=new Map();
+  score.measures.forEach((notes,bar)=>{for(const note of notes)if(note.first&&note.id>=0&&!barOf.has(note.id))barOf.set(note.id,bar);});
+  if(!tokens.length||barOf.size!==tokens.length)return null;
+  const bars=[];tokens.forEach((token,id)=>{const bar=barOf.get(id);(bars[bar]??=[]).push(token);});
+  const lines=[],perLine=Number(score.barsPerLine)||2,filled=bars.filter(Boolean);
+  for(let index=0;index<filled.length;index+=perLine)lines.push(filled.slice(index,index+perLine).map(bar=>bar.join(' ')).join(' | '));
+  return lines.join('\n');
+}
