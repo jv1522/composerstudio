@@ -5,9 +5,9 @@
   <meta name="description" content="Turn Carnatic swaras into clear Western sheet music. Set your tonic and time signature, listen, and export your score.">
   <meta name="theme-color" content="#2c211b"><title>Composer · Projects</title>
   <link rel="icon" href="icon.svg?v=10" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=13"><link rel="stylesheet" href="application-theme.css?v=10">
-  <link rel="stylesheet" href="library.css?v=11"><link rel="stylesheet" href="workspace.css?v=27">
+  <link rel="stylesheet" href="library.css?v=11"><link rel="stylesheet" href="workspace.css?v=29">
   <link rel="stylesheet" href="print.css?v=23" media="print"><link rel="stylesheet" href="cloud.css?v=1">
-  <script src="vendor/vexflow.js" defer></script><script type="module" src="app.js?v=38"></script>
+  <script src="vendor/vexflow.js" defer></script><script type="module" src="app.js?v=39"></script>
 </head>
 <body data-view="projects">
 <svg class="icon-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -53,6 +53,10 @@
         <label class="field input-notation-field">Input notation<span class="select-wrap"><select id="inputNotation" aria-label="Input notation"><option value="swara">Swaras · sa ri ga</option><option value="solfege">Solfège · do re mi</option><option value="western">Western notes</option></select></span></label>
         <div class="field-grid"><label class="field bars-select" for="barsPerLine">Bars per line<span class="select-wrap"><select id="barsPerLine" aria-label="Bars per line"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></span></label></div>
         <div id="arrangement-panel" class="order-field"><label class="field full" for="play-order"><span>Play order <span class="optional-label">Optional</span></span><input id="play-order" type="text" maxlength="200" placeholder="ABACADAE" autocomplete="off" spellcheck="false"></label><p class="input-hint" data-order-hint></p><p id="arrangement-error" class="error" hidden></p></div>
+        <div class="piano" id="piano" aria-label="Piano keyboard: press keys or click to add notes"><div class="piano-head"><span>Keyboard</span><span class="piano-help"><kbd>Space</kbd> rest · <kbd>⌫</kbd> delete</span></div><div class="piano-rows" data-piano-rows></div></div>
+        <p id="meter-hint" class="sr-only">Enter a time signature, for example 4/4 or 6/8.</p>
+        <div class="error" id="error" role="alert" hidden></div>
+        <details class="advanced-notes"><summary>Type notes instead</summary>
         <div class="editor-heading"><label id="notes-label" for="notes">Carnatic notes</label><button type="button" class="text-button" id="load-example">Load example</button></div>
         <div class="note-editor"><div class="editor-topline"><span id="input-caption">SWARA INPUT</span><span id="token-count">16 notes</span></div><textarea id="notes" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="note-hint">sa ri ga ma | pa dha ni sa(+1)
 sa(+1) ni dha pa | ma ga ri sa</textarea><div class="editor-bottomline"><span>| separates complete bars</span><span>⌘ / Ctrl + Enter</span></div></div>
@@ -62,9 +66,8 @@ sa(+1) ni dha pa | ma ga ri sa</textarea><div class="editor-bottomline"><span>| 
           <div id="palette-equivalent-2" class="palette-equivalents palette-western" role="group" aria-label="Western equivalents for the selected tonic"></div>
         </div>
         <p id="note-hint" class="input-hint">Use <code>sa(+1)</code> for an octave up, <code>sa:2</code> for 2 beats, and <code>rest</code> for a pause.</p>
-        <p id="meter-hint" class="sr-only">Enter a time signature, for example 4/4 or 6/8.</p>
-        <div class="error" id="error" role="alert" hidden></div>
         <button class="button primary generate" type="submit"><svg><use href="#i-music"/></svg>Create sheet music</button>
+        </details>
       </form>
       <div class="composer-footer"><svg><use href="#i-check"/></svg>Your work saves automatically in this browser.</div>
     </section>

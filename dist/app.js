@@ -1,6 +1,7 @@
 import {scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=22';
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
+import {createPiano} from './keyboard.js?v=1';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
@@ -14,7 +15,7 @@ const storageKey='carnatic-etudes-score-v1';
 const initial={title:'Morning light',key:'D',meter:'4/4',duration:'1',octave:'4',input:'sa ri ga ma | pa dha ni sa(+1)\nsa(+1) ni dha pa | ma ga ri sa',tempo:'90',labels:'swara',barsPerLine:'2',inputNotation:'swara',composerName:'',arrangement:emptyArrangement()};
 let currentScore=null,dirty=false,toastTimer,saveTimer,playSession=null,audioContext=null;
 let renderedNotes=[],barBoxes=[],currentInputNotation='swara',currentInputKey='D';
-let arrangementEditor,libraryUI;
+let arrangementEditor,libraryUI,piano;
 const scoreView=createScoreView({viewport:$('score-viewport'),content:$('score-pages'),printRoot:$('print-score')});
 const fieldElement=id=>$(id==='input'?'notes':id);
 const readFields=()=>Object.fromEntries(fields.map(id=>[id,id==='composerName'?fieldElement(id).value.trim():fieldElement(id).value]));
@@ -49,6 +50,7 @@ function updatePaletteMapping(config){
     container.replaceChildren(row);
   });
   const code=text=>{const node=document.createElement('code');node.textContent=text;return node;},tonic=inputNoteFor('sa',0,config.key,mode);
+  piano?.refresh();
   $('note-hint').replaceChildren('Use ',code(tonic+'(+1)'),' for an octave up, ',code(tonic+':2'),' for 2 beats, and ',code('rest'),' for a pause.');
 }
 function changeInputNotation(){
@@ -197,9 +199,32 @@ function generate({quiet=false}={}){
   try{commitScore(compileScore(readForm()));if(!quiet)toast('Your sheet music is ready.');return true;}
   catch(error){showError(error.message);$('notes').setAttribute('aria-invalid','true');return false;}
 }
-function renderEmpty(){
-  scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Add your notes, then create your sheet music.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
+function blankScore(){
+  const config=readFields(),meter=/^\s*(\d{1,2})\s*\/\s*(2|4|8|16)\s*$/.exec(config.meter),beats=meter?meter[1]*4/meter[2]:4;
+  return compileScore({...config,input:Array(Number(config.barsPerLine)).fill(`rest:${beats}`).join(' '),arrangement:emptyArrangement()});
 }
+function renderEmpty(){
+  try{render(blankScore());$('score-stats').textContent='Press a piano key to add your first note';$('score-notice').textContent='';updatePaletteMapping(readForm());}
+  catch{
+    scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Press a piano key to add your first note.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
+  }
+}
+async function sound(midi){
+  try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;audioContext??=new AudioContextClass();await audioContext.resume();await preload(audioContext,[midi]);playNote(audioContext,{midi,when:audioContext.currentTime+.02,duration:.7});}catch{}
+}
+function entryChanged(){
+  changed();
+  if(!$('notes').value.trim()){currentScore=null;renderEmpty();return;}
+  generate({quiet:true});
+}
+function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();}
+function removeLast(){
+  stopPlayback();const tokens=$('notes').value.trim().split(/\s+/).filter(Boolean);
+  while(tokens.at(-1)==='|')tokens.pop();tokens.pop();while(tokens.at(-1)==='|')tokens.pop();
+  $('notes').value=tokens.join(' ');entryChanged();
+}
+piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
+document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});
 function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');for(const n of playSession.lit||[])highlightPlayedNote(n,false);playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
 async function play(){
   if(playSession){stopPlayback();return;}
@@ -266,7 +291,7 @@ $('score-form').addEventListener('submit',event=>{event.preventDefault();generat
 for(const id of fields)fieldElement(id).addEventListener('input',()=>{
   if(id==='inputNotation'){changeInputNotation();return;}
   if(id==='key'){changeScale($('key').value);return;}
-  if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();if(currentScore&&!dirty)generate({quiet:true});else changed();}
+  if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();if(!$('notes').value.trim()){changed();renderEmpty();}else if(currentScore&&!dirty)generate({quiet:true});else changed();}
   else if(id==='labels'&&currentScore&&!dirty){stopPlayback();currentScore.labels=$('labels').value;render(currentScore);persist();}
   else{changed();if(id==='octave')updatePaletteMapping(readForm());}
 });
