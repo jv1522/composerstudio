@@ -32,8 +32,8 @@ export function octaveMarks(shift){
   const count=Math.abs(shift),above=shift>0,two=above?'\u0308':'\u0324',one=above?'\u0307':'\u0323';
   return two.repeat(Math.floor(count/2))+(count%2?one:'');
 }
-// A dot over a plain i disappears into its own dot, so raised notes use a dotless ı.
-function dotted(name,shift){return (shift>0?name.replace(/i$/i,m=>m==='I'?'I':'\u0131'):name)+octaveMarks(shift)}
+// The marks sit on the first letter: a dot over a final i would vanish into its own dot.
+function dotted(name,shift){return name.slice(0,1)+octaveMarks(shift)+name.slice(1)}
 // Dots over (or under) a note name stand for octave shifts: sȧ is sa(+1).
 export function displayTokens(text){
   return String(text).replace(/([a-z]+)([#♯])?\(([+-]?\d+)\)/gi,(all,name,accidental,shift)=>dotted(name,Number(shift))+(accidental||''));
