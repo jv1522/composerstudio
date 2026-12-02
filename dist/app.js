@@ -2,7 +2,7 @@ import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transpo
 import {playNote,preload} from './instrument.js?v=2';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
 import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
-import {installDottedValue,createNoteCursor,formatLines} from './note-text.js?v=7';
+import {installDottedValue,createNoteCursor,formatLines} from './note-text.js?v=8';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
@@ -16,7 +16,7 @@ const fields=['title','key','meter','duration','octave','input','tempo','labels'
 const storageKey='carnatic-etudes-score-v1';
 const initial={title:'Morning light',key:'D',meter:'4/4',duration:'1',octave:'4',input:'sa ri ga ma | pa dha ni sa(+1)\nsa(+1) ni dha pa | ma ga ri sa',tempo:'90',labels:'swara',barsPerLine:'2',inputNotation:'swara',composerName:'',arrangement:emptyArrangement()};
 let currentScore=null,dirty=false,toastTimer,saveTimer,playSession=null,audioContext=null;
-let renderedNotes=[],barBoxes=[],currentInputNotation='swara',currentInputKey='D';
+let blankRender=false,renderedNotes=[],barBoxes=[],currentInputNotation='swara',currentInputKey='D';
 let arrangementEditor,libraryUI,piano;
 const scoreView=createScoreView({viewport:$('score-viewport'),content:$('score-pages'),printRoot:$('print-score')});
 const fieldElement=id=>$(id==='input'?'notes':id);
@@ -192,11 +192,23 @@ function render(score){
   }
   $('score-pages').replaceChildren(root);
   applySheetTheme($('score-pages').querySelector('svg'));
-  scoreView.set($('score-pages').querySelector('svg'));tagNotes($('score-pages'),renderedNotes);
+  scoreView.set($('score-pages').querySelector('svg'));tagNotes($('score-pages'),renderedNotes);placeSeekCaret();
   const noteCount=score.events.filter(n=>!n.rest).length,restCount=score.events.filter(n=>n.rest).length;
   $('score-stats').textContent=`${noteCount} ${noteCount===1?'note':'notes'}${restCount?` · ${restCount} ${restCount===1?'rest':'rests'}`:''} · ${navigation.measures.length} ${navigation.measures.length===1?'bar':'bars'} · ${score.meter}${score.arrangement.enabled?` · ${score.performance.measures.length} bars played`:''}`;
   $('score-notice').replaceChildren();const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.innerHTML='<use href="#i-check"/>';$('score-notice').append(icon,document.createTextNode(score.padding?`Final bar filled with ${score.padding/4} ${score.padding===4?'beat':'beats'} of rests`:'Ready to practice'));
   updatePaletteMapping(readForm());
+}
+// A blinking bar marks where the next note will go; it only shows while the pointer is over the sheet/keyboard area.
+function placeSeekCaret(){
+  const svg=$('score-pages').querySelector('svg');if(!svg)return;
+  const entries=renderedNotes.filter(entry=>entry.part.id>=0&&entry.note.getSVGElement?.());if(!entries.length)return;
+  const target=blankRender?entries[0]:entries.reduce((best,entry)=>entry.part.id>=best.part.id?entry:best);
+  const element=target.note.getSVGElement(),box=element.getBBox(),staves=[...(element.closest('.vf-score-system')?.querySelectorAll('.vf-stave')||[])];
+  if(!staves.length)return;
+  const staveBox=staves[0].getBBox(),lastBox=staves.at(-1).getBBox(),x=blankRender?box.x-8:Math.min(box.x+box.width+14,lastBox.x+lastBox.width-6);
+  const caret=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  for(const [key,value]of Object.entries({class:'seek-caret',x,y:staveBox.y+10,width:3,height:Math.max(40,staveBox.height-30),rx:1.5,opacity:0,'pointer-events':'none'}))caret.setAttribute(key,value);
+  svg.append(caret);
 }
 function commitScore(compiled){
   stopPlayback();render(compiled);currentScore=compiled;arrangementEditor.set(compiled.arrangement);dirty=false;$('pending').hidden=true;$('error').hidden=true;$('notes').removeAttribute('aria-invalid');clearTimeout(saveTimer);persist();
@@ -211,18 +223,19 @@ function blankScore(){
   return compileScore({...config,input:Array(Number(config.barsPerLine)).fill(`rest:${beats}`).join(' '),arrangement:emptyArrangement()});
 }
 function renderEmpty(){
-  try{render(blankScore());$('score-stats').textContent='Press a piano key to add your first note';$('score-notice').textContent='';updatePaletteMapping(readForm());}
+  try{blankRender=true;render(blankScore());blankRender=false;$('score-stats').textContent='Press a piano key to add your first note';$('score-notice').textContent='';updatePaletteMapping(readForm());}
   catch{
-    scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Press a piano key to add your first note.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
+    blankRender=false;scoreView.clear();$('score-pages').replaceChildren();const empty=document.createElement('div');empty.className='empty-score';const heading=document.createElement('h3');heading.textContent='Every melody starts with a note.';const p=document.createElement('p');p.textContent='Press a piano key to add your first note.';empty.append(heading,p);$('score-pages').append(empty);$('score-stats').textContent='Your next musical idea starts here';$('score-notice').textContent='';updatePaletteMapping(readForm());
   }
 }
 async function sound(midi){
   try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;audioContext??=new AudioContextClass();await audioContext.resume();await preload(audioContext,[midi]);playNote(audioContext,{midi,when:audioContext.currentTime+.02,duration:.7});}catch{}
 }
-function entryChanged(){
-  changed();
-  if(!$('notes').value.trim()){currentScore=null;renderEmpty();return;}
-  generate({quiet:true});
+let entryTimer;
+function entryChanged(delay=0){
+  changed();clearTimeout(entryTimer);
+  const apply=()=>{if(!$('notes').value.trim()){currentScore=null;renderEmpty();return;}generate({quiet:true});};
+  if(delay)entryTimer=setTimeout(apply,delay);else apply();
 }
 function tidy(){const box=$('notes');if(!currentScore||!box.value.trim())return;const text=formatLines(box.value,currentScore);if(text&&text!==box.value)box.value=text;}
 function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();tidy();revealEnd();}
@@ -304,6 +317,7 @@ for(const id of fields)fieldElement(id).addEventListener('input',()=>{
   if(id==='key'){changeScale($('key').value);return;}
   if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();if(!$('notes').value.trim()){changed();renderEmpty();}else if(currentScore&&!dirty){generate({quiet:true});tidy();}else changed();}
   else if(id==='labels'&&currentScore&&!dirty){stopPlayback();currentScore.labels=$('labels').value;render(currentScore);persist();}
+  else if(id==='input'){entryChanged(450);}
   else{changed();if(id==='octave')updatePaletteMapping(readForm());}
 });
 $('score-scale').addEventListener('input',event=>changeScale(event.target.value));

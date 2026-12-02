@@ -9,7 +9,7 @@ export function tokenIndexAt(text,caret){
 // Everything written to the notes box is shown with octave dots instead of (+1) / (-1).
 export function installDottedValue(textarea){
   const native=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
-  Object.defineProperty(textarea,'value',{get(){return native.get.call(this);},set(value){native.set.call(this,displayTokens(value));},configurable:true});
+  Object.defineProperty(textarea,'value',{get(){return native.get.call(this);},set(value){native.set.call(this,displayTokens(value));this.dispatchEvent(new Event('valuechange'));},configurable:true});
 }
 // Underline the note under the caret and let Up/Down change its octave.
 export function createNoteCursor(textarea,{onChange}){
@@ -44,7 +44,7 @@ export function createNoteCursor(textarea,{onChange}){
     else addText(inner,text+'\n');
     inner.style.transform=`translate(${-textarea.scrollLeft}px,${-textarea.scrollTop}px)`;inner.style.width='max-content';inner.style.minWidth='100%';
   }
-  for(const type of ['input','click','keyup','focus','blur','select','scroll'])textarea.addEventListener(type,()=>requestAnimationFrame(paint));
+  for(const type of ['valuechange','input','click','keyup','focus','blur','select','scroll'])textarea.addEventListener(type,()=>requestAnimationFrame(paint));
   new ResizeObserver(paint).observe(textarea);
   document.addEventListener('selectionchange',()=>{if(document.activeElement===textarea)paint();});
   textarea.addEventListener('keydown',event=>{
