@@ -219,6 +219,6 @@ body[data-view="projects"] .save-status{display:none}
 .split-title{padding:6px 10px;font-size:11px;letter-spacing:.4px;color:#d9c7a8}
 .split-menu button{text-align:left;padding:8px 10px;border:0;border-radius:5px;background:none;color:#f3e7cc;font-size:13px}.split-menu button:hover{background:#4a3322}
 
-.note-box{position:relative}.note-mirror{position:absolute;top:0;left:0;overflow:hidden;pointer-events:none;color:transparent;white-space:pre-wrap;overflow-wrap:break-word;font-family:'SFMono-Regular',Consolas,monospace}
-.note-mirror mark{color:transparent;background:#1d6fd622;border-bottom:2px solid #1d6fd6;border-radius:2px}
-.note-box textarea{position:relative;background:transparent}
+.note-box{position:relative}.note-mirror{position:absolute;top:0;left:0;overflow:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;font-family:'SFMono-Regular',Consolas,monospace}
+.note-mirror mark{color:inherit;background:#1d6fd622;border-bottom:2px solid #1d6fd6;border-radius:2px}
+.note-box textarea{position:relative;background:transparent;color:transparent;caret-color:#2f2a20}.note-mirror .oct-dots{display:inline-block;width:0;overflow:visible;position:relative;font-size:.8em;line-height:1;white-space:nowrap;transform:translateX(-.78em)}.note-mirror .oct-up{color:#d12f2f;top:-.6em;vertical-align:top}.note-mirror .oct-down{color:#7a3fb5;top:.55em;vertical-align:bottom}.note-mirror{z-index:1}
