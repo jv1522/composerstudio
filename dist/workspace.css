@@ -211,3 +211,4 @@ body[data-view="projects"] .save-status{display:none}
 .pk-west{font-size:9px;color:#777}
 .pk-white kbd,.pk-black kbd{font:600 9px/1 'DM Sans',sans-serif;padding:2px 4px;border-radius:3px}
 .pk-white kbd{background:#ececec;color:#444;box-shadow:0 1px 0 #aaa}.pk-black kbd{background:#333;color:#ddd}
+.piano[data-octave="-1"] .piano-head::after,.piano[data-octave="1"] .piano-head::after{content:'octave up';position:absolute;left:50%;transform:translateX(-50%);color:#9cc4ff;font-size:11px}.piano[data-octave="-1"] .piano-head::after{content:'octave down'}.piano-head{position:relative}
