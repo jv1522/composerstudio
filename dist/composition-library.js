@@ -1,4 +1,4 @@
-import {compileScore} from './core.js?v=17';
+import {compileScore} from './core.js?v=27';
 export const LIBRARY_KEY='carnatic-etudes-library-v1';
 export const UNFILED='project-unfiled';
 export function compositionScoreMatches(saved,current){

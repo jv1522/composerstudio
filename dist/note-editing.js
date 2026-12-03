@@ -1,8 +1,11 @@
 // Direct editing on the staff: drag across repeated notes to merge them, right-click a long note to split it.
-const NAMES={16:'whole',12:'dotted half',8:'half',6:'dotted quarter',4:'quarter',3:'dotted eighth',2:'eighth',1:'sixteenth'};
+const NAMES={16:'whole',12:'dotted half',8:'half',6:'dotted quarter',4:'quarter',3:'dotted eighth',2:'eighth',1:'sixteenth',.5:'thirty-second'};
+const MARKS=/[<>!]+$/;
+const marksOf=token=>MARKS.exec(token)?.[0]||'';
+const partsLabel=parts=>{const groups=[];for(const part of parts){const last=groups.at(-1);if(last&&last.part===part)last.count++;else groups.push({part,count:1});}return groups.map(({part,count})=>count>1?`${count} × ${NAMES[part]}`:NAMES[part]).join(' + ');};
 export const tokensOf=text=>String(text).replace(/\|+/g,' | ').trim().split(/\s+/).filter(Boolean);
 const beatsText=units=>String(units/4);
-const baseName=token=>token.replace(/:.*$/,'');
+const baseName=token=>token.replace(MARKS,'').replace(/:.*$/,'');
 const sameNote=(a,b)=>a.rest===b.rest&&a.swara===b.swara&&!!a.accidental===!!b.accidental&&(a.octaveShift||0)===(b.octaveShift||0);
 export function mergeTokens(tokens,events,from,to){
   const lo=Math.min(from,to),hi=Math.max(from,to);if(lo===hi)return null;
@@ -12,12 +15,14 @@ export function mergeTokens(tokens,events,from,to){
   tokens.forEach((token,index)=>{
     if(token==='|'){if(eventId>=lo&&eventId<hi)return;out.push(token);return;}
     eventId++;
-    if(eventId===lo)out.push(`${baseName(token)}:${beatsText(units)}`);else if(eventId>lo&&eventId<=hi)return;else out.push(token);
+    if(eventId===lo){const all=tokens.filter(t=>t!=='|').slice(lo,hi+1).map(marksOf).join(''),marks=marksOf(token).replace(/!/g,'')+(all.includes('!')?'!':'');out.push(`${baseName(token)}:${beatsText(units)}${marks}`);}else if(eventId>lo&&eventId<=hi)return;else out.push(token);
   });
   return indexes.length?out:null;
 }
 const eventIndexes=tokens=>tokens.map((token,index)=>token==='|'?-1:index).filter(index=>index>=0);
+const FINE={4:[[2,2],[2,1,1],[1,1,2],[1,1,1,1],[.5,.5,.5,.5,.5,.5,.5,.5]],2:[[1,1],[1,.5,.5],[.5,.5,1],[.5,.5,.5,.5]],1:[[.5,.5]]};
 export function splitOptions(units){
+  if(FINE[units])return FINE[units].map(parts=>[...parts]);
   const step=units%4===0?4:units%2===0?2:0,results=[];
   if(!step||units<2*step)return results;
   const walk=(left,parts)=>{
@@ -33,9 +38,20 @@ export function splitTokens(tokens,eventId,parts){
   for(const token of tokens){
     if(token==='|'){out.push(token);continue;}
     current++;
-    if(current===eventId)for(const part of parts)out.push(`${baseName(token)}:${beatsText(part)}`);else out.push(token);
+    if(current===eventId){const marks=marksOf(token),start=marks.replace(/!/g,''),end=marks.includes('!')?'!':'';parts.forEach((part,index)=>out.push(`${baseName(token)}:${beatsText(part)}${index===0?start:''}${index===parts.length-1?end:''}`));}else out.push(token);
   }
   return out;
+}
+// Marks a crescendo (<) or decrescendo (>) on the first note of the range and its end (!) on the last; null clears the range.
+export function setHairpin(tokens,from,to,type){
+  const lo=Math.min(from,to),hi=Math.max(from,to);let id=-1;
+  return tokens.map(token=>{
+    if(token==='|')return token;
+    id++;if(id<lo||id>hi)return token;
+    const base=token.replace(MARKS,'');
+    if(!type)return base;
+    return id===lo?base+(type==='cresc'?'<':'>'):id===hi?base+'!':base;
+  });
 }
 export function tagNotes(root,renderedNotes){
   for(const entry of renderedNotes){
@@ -62,32 +78,37 @@ export function createNoteEditing({root,getScore,getText,setText,notify}){
     if(!drag)return;drag.moved=true;clearMarks();
     const hit=idOf(document.elementFromPoint(event.clientX,event.clientY));
     drag.target=hit;
-    if(hit!==null&&validRange(drag.id,hit,drag.events))for(let id=Math.min(drag.id,hit);id<=Math.max(drag.id,hit);id++)nodesFor(id).forEach(node=>node.classList.add('merge-range'));
+    if(hit!==null&&hit!==drag.id)for(let id=Math.min(drag.id,hit);id<=Math.max(drag.id,hit);id++)nodesFor(id).forEach(node=>node.classList.add('merge-range'));
   });
-  document.addEventListener('pointerup',()=>{
+  document.addEventListener('pointerup',event=>{
     if(!drag)return;const {id,target,events}=drag;drag=null;clearMarks();root.classList.remove('merging');
-    if(target==null||target===id||!validRange(id,target,events))return;
-    const result=mergeTokens(tokensOf(getText()),events,id,target);
-    if(result){setText(result.join(' '));notify?.('Notes joined.');}
+    if(target==null||target===id)return;
+    if(!event.shiftKey&&validRange(id,target,events)){
+      const result=mergeTokens(tokensOf(getText()),events,id,target);
+      if(result){setText(result.join(' '));notify?.('Notes joined.');}
+      return;
+    }
+    openMenu(event,'Loudness across these notes',[['Crescendo (getting louder)','cresc'],['Decrescendo (getting softer)','dim'],['Clear crescendo / decrescendo',null]],type=>setText(setHairpin(tokensOf(getText()),id,target,type).join(' ')));
   });
   function closeMenu(){menu?.remove();menu=null;}
+  function openMenu(event,heading,items,choose){
+    closeMenu();menu=document.createElement('div');menu.className='split-menu';menu.setAttribute('role','menu');
+    const title=document.createElement('div');title.className='split-title';title.textContent=heading;menu.append(title);
+    for(const [label,value]of items){
+      const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.textContent=label;
+      button.addEventListener('click',()=>{closeMenu();choose(value);});menu.append(button);
+    }
+    document.body.append(menu);
+    const {innerWidth,innerHeight}=window,box=menu.getBoundingClientRect();
+    menu.style.left=`${Math.min(event.clientX,innerWidth-box.width-8)}px`;menu.style.top=`${Math.min(event.clientY,innerHeight-box.height-8)}px`;
+  }
   root.addEventListener('contextmenu',event=>{
     const id=idOf(event.target),score=getScore();
     if(id===null||!score?.events[id]||score.events[id].rest)return;
     const options=splitOptions(score.events[id].units);
     if(!options.length)return;
-    event.preventDefault();closeMenu();
-    menu=document.createElement('div');menu.className='split-menu';menu.setAttribute('role','menu');
-    const title=document.createElement('div');title.className='split-title';title.textContent=`Split ${NAMES[score.events[id].units]||'note'} into`;menu.append(title);
-    for(const parts of options){
-      const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitem');
-      button.textContent=parts.map(part=>NAMES[part]).join(' + ');
-      button.addEventListener('click',()=>{closeMenu();setText(splitTokens(tokensOf(getText()),id,parts).join(' '));});
-      menu.append(button);
-    }
-    document.body.append(menu);
-    const {innerWidth,innerHeight}=window,box=menu.getBoundingClientRect();
-    menu.style.left=`${Math.min(event.clientX,innerWidth-box.width-8)}px`;menu.style.top=`${Math.min(event.clientY,innerHeight-box.height-8)}px`;
+    event.preventDefault();
+    openMenu(event,`Split ${NAMES[score.events[id].units]||'note'} into`,options.map(parts=>[partsLabel(parts),parts]),parts=>setText(splitTokens(tokensOf(getText()),id,parts).join(' ')));
   });
   document.addEventListener('pointerdown',event=>{if(menu&&!menu.contains(event.target))closeMenu();},true);
   document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});

@@ -1,4 +1,4 @@
-import {displayTokens,shiftTokenOctave} from './core.js?v=26';
+import {displayTokens,shiftTokenOctave} from './core.js?v=27';
 const TOKEN=/[^\s|]+/g;
 function tokenSpans(text){return [...text.matchAll(TOKEN)].map(match=>({start:match.index,end:match.index+match[0].length,text:match[0]}));}
 export function tokenIndexAt(text,caret){

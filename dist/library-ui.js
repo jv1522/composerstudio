@@ -1,4 +1,4 @@
-import {CompositionLibrary,UNFILED,LIBRARY_KEY,compositionScoreMatches} from './composition-library.js?v=17';
+import {CompositionLibrary,UNFILED,LIBRARY_KEY,compositionScoreMatches} from './composition-library.js?v=18';
 const ACTIVE_KEY='carnatic-etudes-library-active-v1';
 const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 export function createProjectLibrary({getScore,onOpen,onNew,onSaved,onResume,onViewChange,notify,storage=localStorage,repository=null}){

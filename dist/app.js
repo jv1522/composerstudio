@@ -1,14 +1,14 @@
-import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=26';
-import {playNote,preload} from './instrument.js?v=2';
+import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=27';
+import {playNote,preload} from './instrument.js?v=3';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
-import {createNoteEditing,tagNotes} from './note-editing.js?v=1';
+import {createNoteEditing,tagNotes} from './note-editing.js?v=2';
 import {installDottedValue,createNoteCursor,formatLines,visibleChars} from './note-text.js?v=9';
 import {scheduleBacking,scheduleMood,tonicPitchClass} from './backing.js?v=2';
 import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
-import {createProjectLibrary} from './library-ui.js?v=18';
+import {createProjectLibrary} from './library-ui.js?v=19';
 import {openCloudSession} from './cloud-session.js';
 import {loadSystem,saveSystem,applySystemTheme} from './system-preference.js?v=1';
 const cloud=await openCloudSession();
@@ -171,7 +171,17 @@ function render(score){
         }
       }
       const belowDots=Math.max(0,...labels.map(item=>-item.label.octaveShift));
-      const navigationY=Math.max(y+125,baseline+belowDots*5+30);
+      let hairpinBottom=0;
+      for(const hairpin of score.hairpins||[]){
+        const inRow=allParts.filter(item=>item.rowGroup===systemGroup&&item.part.first&&item.part.id>=hairpin.from&&item.part.id<=hairpin.to);
+        if(!inRow.length)continue;
+        const x1=inRow[0].note.getAbsoluteX()-2,x2=inRow.at(-1).note.getAbsoluteX()+(inRow.at(-1).part.id===hairpin.to?12:26),hy=baseline+belowDots*5+18;
+        const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d',hairpin.type==='cresc'?`M${x2},${hy-6} L${x1},${hy} L${x2},${hy+6}`:`M${x1},${hy-6} L${x2},${hy} L${x1},${hy+6}`);
+        for(const [key,value]of Object.entries({class:'hairpin','data-hairpin':hairpin.type,fill:'none',stroke:'#4a4234','stroke-width':1.2,'stroke-linecap':'round','aria-label':hairpin.type==='cresc'?'crescendo':'decrescendo'}))path.setAttribute(key,value);
+        systemGroup.append(path);hairpinBottom=hy+16;
+      }
+      const navigationY=Math.max(y+125,baseline+belowDots*5+30,hairpinBottom);
       for(const entry of rowNavigation){
         let markerY=navigationY;
         for(const marker of entry.markers){
@@ -265,12 +275,12 @@ async function play(){
     // Reveal mode: the page stays fixed; notes (and the beams/ties that join them) fade in as they are played.
     const scoreRoot=$('score-pages');$('score-viewport').classList.add('reveal-play');
     for(const r of renderedNotes)r.note.getSVGElement()?.classList.add('unrevealed');
-    const joins=[...scoreRoot.querySelectorAll('.vf-beam,.vf-curve,.vf-stavetie')].map(el=>({el,system:el.closest('[data-score-system]'),right:el.getBoundingClientRect().right}));
+    const joins=[...scoreRoot.querySelectorAll('.vf-beam,.vf-curve,.vf-stavetie,.hairpin')].map(el=>({el,system:el.closest('[data-score-system]'),right:el.getBoundingClientRect().right}));
     joins.forEach(j=>j.el.classList.add('unrevealed'));const reached=new Map();
     // Follow the finite play order; merge tied fragments within each section visit.
     for(const event of currentScore.performance.events){
       const offset=event.start/4*beatSeconds,duration=event.units/4*beatSeconds;
-      if(!event.rest){session.oscillators.push(playNote(audioContext,{midi:event.pitch.midi,when:start+offset,duration}));}
+      if(!event.rest){session.oscillators.push(playNote(audioContext,{midi:event.pitch.midi,when:start+offset,duration,volume:(event.vol??.8)/.8}));}
       session.cues.push({at:start+offset,event});
     }
     // Cues follow the audio clock (minus output latency) so the highlight lands with the heard note.

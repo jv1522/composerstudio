@@ -41,12 +41,13 @@ export function displayTokens(text){
 export function shiftTokenOctave(token,delta){
   const decomposed=token.replace(/\u0131/g,'i').normalize('NFD');let marked=0;
   for(const char of decomposed)marked+=OCTAVE_MARKS[char]||0;
-  const match=/^([a-z#♯♭]+)(?:\(([+-]?\d+)\))?(:.*)?$/i.exec(decomposed.replace(/[\u0300-\u036f]/g,''));
+  const match=/^([a-z#♯♭]+)(?:\(([+-]?\d+)\))?(:[^<>!]*)?([<>!]*)$/i.exec(decomposed.replace(/[\u0300-\u036f]/g,''));
   if(!match||/^(rest|-)$/i.test(match[1]))return null;
   const total=Math.max(-4,Math.min(4,marked+Number(match[2]||0)+delta)),parts=/^(.*?)([#♯])?$/.exec(match[1]);
-  return dotted(parts[1],total)+(parts[2]||'')+(match[3]||'');
+  return dotted(parts[1],total)+(parts[2]||'')+(match[3]||'')+(match[4]||'');
 }
 function parseInputToken(token,mode,key){
+  const marks=/[<>!]+$/.exec(token)?.[0]||'';token=token.slice(0,token.length-marks.length);
   const decomposed=token.replace(/\u0131/g,'i').normalize('NFD');let markShift=0;
   for(const char of decomposed)markShift+=OCTAVE_MARKS[char]||0;
   token=decomposed.replace(/[\u0300-\u036f]/g,'');
@@ -73,20 +74,20 @@ function parseInputToken(token,mode,key){
     }
     if(degree<0)throw invalid();
   }
-  return {swara:rest?'rest':SWARAS[degree],rest,shift:Number(match[2]||0)+markShift,value:match[3],rawName:match[1],accidental};
+  return {swara:rest?'rest':SWARAS[degree],rest,shift:Number(match[2]||0)+markShift,value:match[3],rawName:match[1],accidental,marks};
 }
 export function convertInputNotation(input,from='swara',to='swara',key='D'){
   checkedNotation(from);checkedNotation(to);if(!KEYS[key])throw new Error('Choose a tonic from the list.');
   return String(input).replace(/[^\s|]+/g,token=>{
     const note=parseInputToken(token,from,key);
-    return (note.rest?note.rawName:inputNoteFor(note.swara,note.shift,key,to,note.accidental))+(note.value!==undefined?`:${note.value}`:'');
+    return (note.rest?note.rawName:inputNoteFor(note.swara,note.shift,key,to,note.accidental))+(note.value!==undefined?`:${note.value}`:'')+note.marks;
   });
 }
 export const DURATIONS = [
   {units:16,vex:'w',type:'whole'}, {units:12,vex:'h',type:'half',dot:true},
   {units:8,vex:'h',type:'half'}, {units:6,vex:'q',type:'quarter',dot:true},
   {units:4,vex:'q',type:'quarter'}, {units:3,vex:'8',type:'eighth',dot:true},
-  {units:2,vex:'8',type:'eighth'}, {units:1,vex:'16',type:'16th'}
+  {units:2,vex:'8',type:'eighth'}, {units:1,vex:'16',type:'16th'}, {units:.5,vex:'32',type:'32nd'}
 ];
 export const vexDuration = part => part.duration.vex+(part.duration.dot?'d':'')+(part.rest?'r':'');
 export function noteLabel(part,mode='swara') {
@@ -146,7 +147,7 @@ export function compileScore(config) {
   const tokens = String(config.input).replace(/\|+/g,' | ').trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) throw new Error(`Add some notes first. Try: ${inputNotation==='western'?KEYS[config.key].join(' '):inputNotation==='solfege'?SOLFEGE.join(' '):SWARAS.join(' ')}`);
   if (tokens.length>1024) throw new Error('Please keep each score to 1,024 input tokens or fewer.');
-  const events=[];
+  const events=[],hairpins=[];let openHairpin=null;
   let totalUnits=0;
   for (let i=0;i<tokens.length;i++) {
     const token=tokens[i];
@@ -158,14 +159,27 @@ export function compileScore(config) {
     const {swara,rest,shift,value,accidental}=parsed;
     const beats=value?(value.includes('/')?Number(value.split('/')[0])/Number(value.split('/')[1]):Number(value)):defaultUnits/4;
     const units=beats*4;
-    if(!Number.isFinite(units)||!Number.isInteger(units)||units<1||units>128) throw new Error(`“${token}” needs a length from 0.25 to 32 quarter-note beats, in steps of 0.25. Try sa:2 or ri:0.5.`);
+    if(!Number.isFinite(units)||!Number.isInteger(units*2)||units<.5||units>128) throw new Error(`“${token}” needs a length from 0.125 to 32 quarter-note beats, in steps of 0.125. Try sa:2 or ri:0.5.`);
     const pitch=rest?null:pitchFor(swara,shift,config.key,Number(config.octave),accidental);
     const label=rest?'rest':swara+(accidental?'#':'')+(shift?`(${shift>0?'+':''}${shift})`:'');
+    const noteId=events.length;
+    for(const mark of parsed.marks||''){
+      if(mark==='!'){if(openHairpin&&noteId>openHairpin.from)hairpins.push({...openHairpin,to:noteId});openHairpin=null;}
+      else{if(openHairpin&&noteId>openHairpin.from)hairpins.push({...openHairpin,to:noteId});openHairpin={type:mark==='<'?'cresc':'dim',from:noteId};}
+    }
     events.push({id:events.length,swara,accidental,label,octaveShift:shift,rest,pitch,units,start:totalUnits});
     totalUnits+=units;
     if(totalUnits>16384) throw new Error('This score is too long. Split it into smaller sections.');
   }
   if(!events.length) throw new Error('Add at least one note or rest.');
+  if(openHairpin&&events.length-1>openHairpin.from)hairpins.push({...openHairpin,to:events.length-1});
+  // Playback loudness: base level, ramped across each hairpin and held at its end level afterwards.
+  {let level=.8,next=0;
+    for(const event of events){
+      const h=hairpins.find(item=>event.id>=item.from&&event.id<=item.to);
+      if(h){const t=(event.id-h.from)/(h.to-h.from);level=h.type==='cresc'?.45+.55*t:1-.55*t;}
+      event.vol=level;
+    }}
   const padding=(barUnits-totalUnits%barUnits)%barUnits;
   const sourceEvents=[...events];
   if(padding) sourceEvents.push({id:-1,rest:true,swara:'rest',label:'',pitch:null,units:padding,start:totalUnits,padding:true});
@@ -183,7 +197,7 @@ export function compileScore(config) {
     }
   }
   const arrangement=validateArrangement(config.arrangement,measures.length);
-  const score={...config,inputNotation,composerName,arrangement,barsPerLine,title:String(config.title||'Untitled etude').trim()||'Untitled etude',tempo,numerator,denominator,barUnits,events,measures,totalUnits,padding,meter:`${numerator}/${denominator}`};
+  const score={...config,inputNotation,composerName,arrangement,barsPerLine,title:String(config.title||'Untitled etude').trim()||'Untitled etude',tempo,numerator,denominator,barUnits,events,hairpins,measures,totalUnits,padding,meter:`${numerator}/${denominator}`};
   score.performance=buildPerformance(score);
   return score;
 }
@@ -202,8 +216,11 @@ export function toMusicXML(score) {
     const notes=entry.notes;
     const barsPerLine=score.barsPerLine??2;
     const lineBreak=index>0&&index%barsPerLine===0?`<print ${index%(barsPerLine*4)===0?'new-page':'new-system'}="yes"/>`:'';
-    const attributes=index===0?`<attributes><divisions>4</divisions><key><fifths>${FIFTHS[score.key]}</fifths><mode>major</mode></key><time><beats>${score.numerator}</beats><beat-type>${score.denominator}</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${score.tempo}</per-minute></metronome></direction-type><sound tempo="${score.tempo}"/></direction>`:'';
-    const body=notes.map(n=>`<note>${n.rest?'<rest/>':`<pitch><step>${n.pitch.step}</step>${n.pitch.alter?`<alter>${n.pitch.alter}</alter>`:''}<octave>${n.pitch.octave}</octave></pitch>`}<duration>${n.units}</duration>${n.tieIn?'<tie type="stop"/>':''}${n.tieOut?'<tie type="start"/>':''}<type>${n.duration.type}</type>${n.duration.dot?'<dot/>':''}${n.tieIn||n.tieOut?`<notations>${n.tieIn?'<tied type="stop"/>':''}${n.tieOut?'<tied type="start"/>':''}</notations>`:''}${!n.rest&&n.first&&score.labels!=='none'?`<lyric><syllabic>single</syllabic><text>${xmlEscape(dottedLabelText(n,score.labels))}</text></lyric>`:''}</note>`).join('');
+    const attributes=index===0?`<attributes><divisions>8</divisions><key><fifths>${FIFTHS[score.key]}</fifths><mode>major</mode></key><time><beats>${score.numerator}</beats><beat-type>${score.denominator}</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${score.tempo}</per-minute></metronome></direction-type><sound tempo="${score.tempo}"/></direction>`:'';
+    const wedge=(n,type)=>`<direction placement="below"><direction-type><wedge type="${type}"/></direction-type></direction>`,
+      wedgeStart=n=>{const h=n.first&&(score.hairpins||[]).find(item=>item.from===n.id);return h?wedge(n,h.type==='cresc'?'crescendo':'diminuendo'):'';},
+      wedgeStop=n=>!n.tieOut&&(score.hairpins||[]).some(item=>item.to===n.id)?wedge(n,'stop'):'';
+    const body=notes.map(n=>`${wedgeStart(n)}<note>${n.rest?'<rest/>':`<pitch><step>${n.pitch.step}</step>${n.pitch.alter?`<alter>${n.pitch.alter}</alter>`:''}<octave>${n.pitch.octave}</octave></pitch>`}<duration>${n.units*2}</duration>${n.tieIn?'<tie type="stop"/>':''}${n.tieOut?'<tie type="start"/>':''}<type>${n.duration.type}</type>${n.duration.dot?'<dot/>':''}${n.tieIn||n.tieOut?`<notations>${n.tieIn?'<tied type="stop"/>':''}${n.tieOut?'<tied type="start"/>':''}</notations>`:''}${!n.rest&&n.first&&score.labels!=='none'?`<lyric><syllabic>single</syllabic><text>${xmlEscape(dottedLabelText(n,score.labels))}</text></lyric>`:''}</note>${wedgeStop(n)}`).join('');
     const sectionLabel=entry.sectionStart?`<direction placement="above"><direction-type><rehearsal>${xmlEscape(letters.get(entry.sectionId)||'')}</rehearsal></direction-type></direction>`:'';
     return `<measure number="${index+1}">${lineBreak}${attributes}${sectionLabel}${body}${index===exportMeasures.length-1?'<barline location="right"><bar-style>light-heavy</bar-style></barline>':''}</measure>`;
   }).join('\n');
@@ -220,7 +237,7 @@ export function toMIDI(score) {
   for(const n of score.performance?.events||score.events) {
     const ticks=n.units*120;
     if(n.rest){silence+=ticks;continue;}
-    put(...variable(silence),144,n.pitch.midi,84);silence=0;
+    put(...variable(silence),144,n.pitch.midi,Math.max(30,Math.min(120,Math.round((n.vol??.8)*105))));silence=0;
     put(...variable(ticks),128,n.pitch.midi,0);
   }
   put(...variable(silence+(score.performance?0:score.padding*120)),255,47,0);

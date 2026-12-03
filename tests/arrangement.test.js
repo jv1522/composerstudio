@@ -62,7 +62,7 @@ test('MusicXML unfolds every visit, preserving labels, pitches and bar lengths',
   assert.match(xml,/<rehearsal>C<\/rehearsal>/);
   assert.doesNotMatch(xml,/Pallavi|Anupallavi|Charanam|visit|pass [0-9]/i);
   assert.deepEqual([...xml.matchAll(/<step>([A-G])<\/step>/g)].map(m=>m[1]),['D','D','E','D','D','F','D','D']);
-  assert.equal((xml.match(/<duration>16<\/duration>/g)||[]).length,8);
+  assert.equal((xml.match(/<duration>32<\/duration>/g)||[]).length,8);
 });
 function midiNoteOns(bytes){
   let offset=22,tick=0;const notes=[];

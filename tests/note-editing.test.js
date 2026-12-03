@@ -12,7 +12,8 @@ test('dragging across repeated notes joins them and rejects different notes',()=
 test('a long note offers splits that keep its total length',()=>{
   const options=splitOptions(16);
   assert.ok(options.some(parts=>parts.join()==='8,8')&&options.every(parts=>parts.reduce((a,b)=>a+b)===16));
-  assert.deepEqual(splitOptions(4),[]);
+  assert.ok(splitOptions(4).some(parts=>parts.join()==='2,2')&&splitOptions(4).some(parts=>parts.length===8&&parts.every(part=>part===.5)));
+  assert.deepEqual(splitOptions(6).length>0,true);
   assert.deepEqual(splitTokens(['sa:4','ri'],0,[8,8]),['sa:2','sa:2','ri']);
 });
 import {displayTokens,shiftTokenOctave} from '../dist/core.js';
@@ -24,4 +25,16 @@ test('octave dots replace (+n) in the text box and still compile',()=>{
   assert.equal(displayTokens(shiftTokenOctave('sa',1)),shiftTokenOctave('sa(+1)',0));
   assert.equal(shiftTokenOctave(shiftTokenOctave('sa',1),-1),'sa');
   assert.equal(shiftTokenOctave('rest',1),null);
+});
+
+import {setHairpin} from '../dist/note-editing.js';
+test('thirty-second notes compile and a hairpin marks a loudness ramp',()=>{
+  const score=compileScore({...base,input:'sa:0.125 ri:0.125 ga:0.75 ma:3'});
+  assert.equal(score.events[0].units,.5);assert.equal(score.measures[0][0].duration.type,'32nd');
+  const swell=compileScore({...base,input:'sa< ri ga ma!'});
+  assert.deepEqual(swell.hairpins,[{type:'cresc',from:0,to:3}]);
+  assert.ok(swell.events[3].vol>swell.events[0].vol);
+  assert.deepEqual(setHairpin(['sa:2','ri','|','ga'],0,2,'dim'),['sa:2>','ri','|','ga!']);
+  assert.deepEqual(setHairpin(['sa:2>','ri','|','ga!'],0,2,null),['sa:2','ri','|','ga']);
+  assert.deepEqual(splitTokens(['sa:1<'],0,[.5,.5]),['sa:0.125<','sa:0.125']);
 });

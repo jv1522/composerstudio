@@ -22,10 +22,10 @@ function shared(context){
   reverb.connect(wet);wet.connect(master);dry.connect(master);master.connect(context.destination);
   parts={wave,reverb,dry};cache.set(context,parts);return parts;
 }
-function playSample(context,buffer,{midi,when,duration}){
+function playSample(context,buffer,{midi,when,duration,volume=1}){
   const {reverb,dry}=shared(context),end=when+duration,source=context.createBufferSource(),gain=context.createGain();
   source.buffer=buffer;source.playbackRate.value=2**((midi-sampleFor(midi))/12);
-  gain.gain.setValueAtTime(.9,when);gain.gain.setValueAtTime(.9,Math.max(when,end-.08));gain.gain.linearRampToValueAtTime(0,end);
+  gain.gain.setValueAtTime(.9*volume,when);gain.gain.setValueAtTime(.9*volume,Math.max(when,end-.08));gain.gain.linearRampToValueAtTime(0,end);
   let vibrato=null,depth=null;
   if(duration>.45){
     vibrato=context.createOscillator();depth=context.createGain();vibrato.frequency.value=5.3;
@@ -37,8 +37,8 @@ function playSample(context,buffer,{midi,when,duration}){
   source.onended=()=>{source.disconnect();gain.disconnect();vibrato?.disconnect();depth?.disconnect();};
   return source;
 }
-export function playNote(context,{midi,when,duration}){
-  const sample=buffers.get(sampleFor(midi));if(sample)return playSample(context,sample,{midi,when,duration});
+export function playNote(context,{midi,when,duration,volume=1}){
+  const sample=buffers.get(sampleFor(midi));if(sample)return playSample(context,sample,{midi,when,duration,volume});
   const {wave,reverb,dry}=shared(context),frequency=440*2**((midi-69)/12),end=when+duration;
   const oscillator=context.createOscillator(),filter=context.createBiquadFilter(),gain=context.createGain();
   oscillator.setPeriodicWave(wave);oscillator.frequency.value=frequency;
@@ -46,9 +46,9 @@ export function playNote(context,{midi,when,duration}){
   filter.frequency.setValueAtTime(Math.min(frequency*3,6000),when);
   filter.frequency.linearRampToValueAtTime(Math.min(frequency*6,8000),when+.12);
   gain.gain.setValueAtTime(0,when);
-  gain.gain.linearRampToValueAtTime(.22,when+.035);
-  gain.gain.setTargetAtTime(.15,when+.08,.15);
-  gain.gain.setValueAtTime(.14,Math.max(when+.09,end-.06));
+  gain.gain.linearRampToValueAtTime(.22*volume,when+.035);
+  gain.gain.setTargetAtTime(.15*volume,when+.08,.15);
+  gain.gain.setValueAtTime(.14*volume,Math.max(when+.09,end-.06));
   gain.gain.linearRampToValueAtTime(0,end);
   let vibrato=null,depth=null;
   if(duration>.3){
