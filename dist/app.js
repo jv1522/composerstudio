@@ -310,7 +310,7 @@ installDottedValue($('notes'));$('notes').addEventListener('blur',tidy);new Resi
 createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;cursor=null;$('notes').value=text;entryChanged();tidy();$('score-viewport').scrollTop=keep;},notify:toast});
 piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
 document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});
-function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');for(const n of playSession.lit||[])highlightPlayedNote(n,false);playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
+function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');for(const n of playSession.lit||[])highlightPlayedNote(n,false);playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('score-pages').querySelectorAll('[data-reveal-clip]').forEach(el=>{el.removeAttribute('clip-path');el.removeAttribute('data-reveal-clip');});$('score-pages').querySelectorAll('clipPath.reveal-clip').forEach(el=>el.remove());$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
 async function play(){
   if(playSession){stopPlayback();return;}
   if((dirty||!currentScore)&&!generate({quiet:true}))return;
@@ -324,8 +324,17 @@ async function play(){
     // Reveal mode: the page stays fixed; notes (and the beams/ties that join them) fade in as they are played.
     const scoreRoot=$('score-pages');$('score-viewport').classList.add('reveal-play');
     for(const r of renderedNotes)r.note.getSVGElement()?.classList.add('unrevealed');
-    const joins=[...scoreRoot.querySelectorAll('.vf-beam,.vf-curve,.vf-stavetie,.hairpin,.slur')].map(el=>({el,system:el.closest('[data-score-system]'),right:el.getBoundingClientRect().right}));
+    const joins=[...scoreRoot.querySelectorAll('.vf-beam,.vf-curve,.vf-stavetie')].map(el=>({el,system:el.closest('[data-score-system]'),right:el.getBoundingClientRect().right}));
     joins.forEach(j=>j.el.classList.add('unrevealed'));const reached=new Map();
+    // Slurs and hairpins grow with the notes: a clip rectangle widens as each note is played.
+    const growing=[...scoreRoot.querySelectorAll('.hairpin,.slur')].map((el,index)=>{
+      const svg=el.ownerSVGElement,bbox=el.getBBox(),screen=el.getBoundingClientRect(),clip=document.createElementNS('http://www.w3.org/2000/svg','clipPath'),rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      clip.setAttribute('id',`reveal-clip-${index}`);clip.setAttribute('class','reveal-clip');
+      for(const [key,value]of Object.entries({x:bbox.x-3,y:bbox.y-6,width:0,height:bbox.height+12}))rect.setAttribute(key,value);
+      clip.append(rect);(svg.querySelector('defs')||svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg','defs'),svg.firstChild)).append(clip);
+      el.setAttribute('clip-path',`url(#reveal-clip-${index})`);el.setAttribute('data-reveal-clip','');
+      return {el,rect,bbox,screen,system:el.closest('[data-score-system]')};
+    });
     // Follow the finite play order; merge tied fragments within each section visit.
     for(const event of currentScore.performance.events){
       const offset=event.start/4*beatSeconds,duration=event.units/4*beatSeconds;
@@ -353,6 +362,7 @@ async function play(){
         for(const n of session.lit||[])highlightPlayedNote(n,false);
         session.lit=[];
         for(const r of renderedNotes)if(matches(r)){const node=r.note.getSVGElement();node.classList.remove('unrevealed');highlightPlayedNote(node,true);session.lit.push(node);const system=node.closest('[data-score-system]');reached.set(system,Math.max(reached.get(system)||0,node.getBoundingClientRect().right));}
+        for(const g of growing){const edge=reached.get(g.system)||0;if(edge<=g.screen.left)continue;const full=edge>=g.screen.right-1,ratio=g.bbox.width/Math.max(1,g.screen.width);g.rect.setAttribute('width',full?g.bbox.width+6:Math.min(g.bbox.width+6,(edge-g.screen.left+4)*ratio+3));}
         for(const j of joins)if(j.el.classList.contains('unrevealed')&&(reached.get(j.system)||0)>=j.right-1)j.el.classList.remove('unrevealed');
         scoreView.follow(session.lit[0]);}
       if(audioContext.currentTime>=endAt){stopPlayback();return;}
