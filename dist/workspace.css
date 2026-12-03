@@ -94,7 +94,7 @@ main{max-width:none;padding:20px 24px 0}
 .page-footer{margin-top:24px;padding:18px 0}
 #editor-view>.page-footer{display:none}
 .preview-section .score-summary{margin-bottom:0}
-.score-viewport{height:calc(100dvh - 204px);max-height:none;background:linear-gradient(90deg,#d7b680 0%,#edd9b1 4%,#f4e4c5 18%,#f8ebd1 55%,#f1dfbd 84%,#e6cca0 97%,#d4ae74 100%)}
+.score-viewport{scrollbar-color:auto;scrollbar-width:auto;height:calc(100dvh - 204px);max-height:none;background:linear-gradient(90deg,#d7b680 0%,#edd9b1 4%,#f4e4c5 18%,#f8ebd1 55%,#f1dfbd 84%,#e6cca0 97%,#d4ae74 100%)}
 .score-viewport .empty-score{min-height:calc(var(--score-view-height,430px) - 2px);border:0}
 
 @media(min-width:1650px){.topbar .save-status{display:flex}}

@@ -1,7 +1,7 @@
 import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=28';
 import {playNote,preload} from './instrument.js?v=3';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
-import {createNoteEditing,tagNotes} from './note-editing.js?v=3';
+import {createNoteEditing,tagNotes,tokensOf} from './note-editing.js?v=4';
 import {installDottedValue,createNoteCursor,formatLines,visibleChars} from './note-text.js?v=9';
 import {scheduleBacking,scheduleMood,tonicPitchClass} from './backing.js?v=2';
 import {createPiano} from './keyboard.js?v=4';
@@ -18,14 +18,14 @@ const fields=['title','key','meter','duration','octave','input','tempo','labels'
 const storageKey='carnatic-etudes-score-v1';
 const initial={title:'Morning light',key:'D',meter:'4/4',duration:'1',octave:'4',input:'sa ri ga ma | pa dha ni sa(+1)\nsa(+1) ni dha pa | ma ga ri sa',tempo:'90',labels:'swara',barsPerLine:'2',inputNotation:'swara',composerName:'',arrangement:emptyArrangement()};
 let currentScore=null,dirty=false,toastTimer,saveTimer,playSession=null,audioContext=null;
-let blankRender=false,renderedNotes=[],barBoxes=[],currentInputNotation='swara',currentInputKey='D';
+let cursor=null,blankRender=false,renderedNotes=[],barBoxes=[],currentInputNotation='swara',currentInputKey='D';
 let arrangementEditor,libraryUI,piano;
 const scoreView=createScoreView({viewport:$('score-viewport'),content:$('score-pages'),printRoot:$('print-score')});
 const fieldElement=id=>$(id==='input'?'notes':id);
 const readFields=()=>Object.fromEntries(fields.map(id=>[id,id==='composerName'?fieldElement(id).value.trim():fieldElement(id).value]));
 const readForm=()=>({...readFields(),arrangement:arrangementEditor?.get()??emptyArrangement()});
 const scoreConfig=score=>({...Object.fromEntries(fields.map(id=>[id,score[id]])),arrangement:score.arrangement??emptyArrangement()});
-function setForm(config){for(const id of fields)fieldElement(id).value=config[id]??initial[id];arrangementEditor.set(config.arrangement);currentInputNotation=$('inputNotation').value;currentInputKey=$('key').value;updateCount();updatePaletteMapping(readForm());}
+function setForm(config){cursor=null;for(const id of fields)fieldElement(id).value=config[id]??initial[id];arrangementEditor.set(config.arrangement);currentInputNotation=$('inputNotation').value;currentInputKey=$('key').value;updateCount();updatePaletteMapping(readForm());}
 function showError(message){$('error').textContent=message;$('error').hidden=false;}
 arrangementEditor=createArrangementEditor($('arrangement-panel'),{scoreForLines:()=>compileScore({...readFields(),arrangement:emptyArrangement()}),barsPerLine:()=>Number($('barsPerLine').value),onChange:()=>{$('error').hidden=true;changed();}});
 const displayPitch=p=>p.name.replace('#','♯').replace('b','♭')+p.octave;
@@ -222,17 +222,19 @@ function render(score){
 }
 // A blinking bar marks where the next note will go; it only shows while the pointer is over the sheet/keyboard area.
 function placeSeekCaret(){
-  const svg=$('score-pages').querySelector('svg');if(!svg)return;
+  const svg=$('score-pages').querySelector('svg');if(!svg)return;svg.querySelector('.seek-caret')?.remove();
   const entries=renderedNotes.filter(entry=>entry.part.id>=0&&entry.note.getSVGElement?.());if(!entries.length)return;
-  const target=blankRender?entries[0]:entries.reduce((best,entry)=>entry.part.id>=best.part.id?entry:best);
+  const inside=!blankRender&&cursor!==null?entries.find(entry=>entry.part.id===cursor&&entry.part.first):null;
+  const target=inside||(blankRender?entries[0]:entries.reduce((best,entry)=>entry.part.id>=best.part.id?entry:best));
   const element=target.note.getSVGElement(),box=element.getBBox(),staves=[...(element.closest('.vf-score-system')?.querySelectorAll('.vf-stave')||[])];
   if(!staves.length)return;
-  const staveBox=staves[0].getBBox(),lastBox=staves.at(-1).getBBox(),x=blankRender?box.x-8:Math.min(box.x+box.width+14,lastBox.x+lastBox.width-6);
+  const staveBox=staves[0].getBBox(),lastBox=staves.at(-1).getBBox(),x=blankRender||inside?box.x-8:Math.min(box.x+box.width+14,lastBox.x+lastBox.width-6);
   const caret=document.createElementNS('http://www.w3.org/2000/svg','rect');
   for(const [key,value]of Object.entries({class:'seek-caret',x,y:staveBox.y+10,width:3,height:Math.max(40,staveBox.height-30),rx:1.5,opacity:0,'pointer-events':'none'}))caret.setAttribute(key,value);
   svg.append(caret);
 }
 function commitScore(compiled){
+  if(cursor!==null&&cursor>=compiled.events.length)cursor=null;
   stopPlayback();render(compiled);currentScore=compiled;arrangementEditor.set(compiled.arrangement);dirty=false;$('pending').hidden=true;$('error').hidden=true;$('notes').removeAttribute('aria-invalid');clearTimeout(saveTimer);persist();
 }
 function generate({quiet=false}={}){
@@ -260,15 +262,52 @@ function entryChanged(delay=0){
   if(delay)entryTimer=setTimeout(apply,delay);else apply();
 }
 function tidy(){const box=$('notes');if(!currentScore||!box.value.trim())return;const text=formatLines(box.value,currentScore,visibleChars(box));if(text&&text!==box.value)box.value=text;}
-function addToken(token){stopPlayback();const box=$('notes');box.value=`${box.value.trim()} ${token}`.trim();entryChanged();tidy();revealEnd();}
+// cursor is the index of the note the next key replaces; null means "after the last note".
+function showCursor(){const viewport=$('score-viewport'),keep=viewport.scrollTop;placeSeekCaret();viewport.scrollTop=keep;requestAnimationFrame(()=>$('score-pages').querySelector('.seek-caret')?.scrollIntoView({block:'nearest',inline:'nearest'}));}
+function addToken(token){
+  stopPlayback();const box=$('notes'),count=currentScore?.events.length||0;
+  if(cursor!==null&&cursor<count){
+    let id=-1;const keep=$('score-viewport').scrollTop;
+    box.value=tokensOf(box.value).map(item=>{
+      if(item==='|')return item;id++;if(id!==cursor)return item;
+      return token+(/:[^<>!{}]*/.exec(item)?.[0]||'')+(/[<>!{}]+$/.exec(item)?.[0]||'');
+    }).join(' ');
+    cursor++;entryChanged();tidy();$('score-viewport').scrollTop=keep;showCursor();return;
+  }
+  cursor=null;box.value=`${box.value.trim()} ${token}`.trim();entryChanged();tidy();revealEnd();
+}
 function revealEnd(){requestAnimationFrame(()=>requestAnimationFrame(()=>scoreView.scrollToEnd()));}
 function removeLast(){
-  stopPlayback();const tokens=$('notes').value.trim().split(/\s+/).filter(Boolean);
+  stopPlayback();const box=$('notes'),count=currentScore?.events.length||0;
+  if(cursor!==null&&cursor<count){
+    if(cursor===0)return;
+    let id=-1;box.value=tokensOf(box.value).filter(item=>item==='|'||++id!==cursor-1).join(' ');
+    cursor--;entryChanged();tidy();showCursor();return;
+  }
+  const tokens=box.value.trim().split(/\s+/).filter(Boolean);
   while(tokens.at(-1)==='|')tokens.pop();tokens.pop();while(tokens.at(-1)==='|')tokens.pop();
-  $('notes').value=tokens.join(' ');entryChanged();tidy();revealEnd();
+  box.value=tokens.join(' ');entryChanged();tidy();revealEnd();
 }
+function moveCursor(step){
+  const count=currentScore?.events.length||0;if(!count)return;
+  const next=(cursor??count)+step;if(next<0)return;
+  if(next>count){if(currentScore.totalUnits%currentScore.barUnits)addToken('rest');return;}
+  cursor=next===count?null:next;showCursor();
+}
+let overSheet=false;
+{const sheet=document.querySelector('.preview-section');sheet.addEventListener('mouseenter',()=>{overSheet=true;});sheet.addEventListener('mouseleave',()=>{overSheet=false;});}
+document.addEventListener('keydown',event=>{
+  if(!overSheet||event.ctrlKey||event.metaKey||event.altKey||(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')||document.querySelector('dialog[open]')||event.target.closest?.('input,select,textarea,[contenteditable]'))return;
+  event.preventDefault();moveCursor(event.key==='ArrowRight'?1:-1);
+});
+$('score-pages').addEventListener('click',event=>{
+  const hit=event.target.closest?.('[data-event-id]');if(!hit||!currentScore)return;
+  const id=Number(hit.dataset.eventId),count=currentScore.events.length;if(!Number.isInteger(id)||id<0||id>=count)return;
+  cursor=id;showCursor();
+});
+$('notes').addEventListener('input',()=>{cursor=null;});
 installDottedValue($('notes'));$('notes').addEventListener('blur',tidy);new ResizeObserver(()=>{if(document.activeElement!==$('notes'))tidy();}).observe($('notes'));createNoteCursor($('notes'),{onChange:()=>entryChanged()});
-createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;$('notes').value=text;entryChanged();tidy();$('score-viewport').scrollTop=keep;},notify:toast});
+createNoteEditing({root:$('score-pages'),getScore:()=>currentScore,getText:()=>$('notes').value,setText:text=>{const keep=$('score-viewport').scrollTop;cursor=null;$('notes').value=text;entryChanged();tidy();$('score-viewport').scrollTop=keep;},notify:toast});
 piano=createPiano($('piano'),{getConfig:()=>readFields(),onNote:note=>{addToken(note.token);sound(note.midi);},onRest:()=>addToken('rest'),onBackspace:removeLast});
 document.addEventListener('change',event=>{if(event.target.matches?.('select'))event.target.blur();});
 function stopPlayback(){scoreView.resetFollow?.();if(!playSession)return;playSession.stopped=true;cancelAnimationFrame(playSession.frame);for(const timer of playSession.timers)clearTimeout(timer);for(const oscillator of playSession.oscillators){try{oscillator.stop();}catch{}}playSession.box?.overlay.classList.remove('active');for(const n of playSession.lit||[])highlightPlayedNote(n,false);playSession=null;$('score-viewport').classList.remove('reveal-play');$('score-pages').querySelectorAll('.unrevealed').forEach(el=>el.classList.remove('unrevealed'));$('play').classList.remove('playing');$('play').innerHTML='<svg><use href="#i-play"/></svg><span>Listen</span>';$('playback-status').hidden=true;}
