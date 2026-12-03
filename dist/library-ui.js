@@ -16,7 +16,22 @@ export function createProjectLibrary({getScore,onOpen,onNew,onSaved,onResume,onV
   const error=(id,message)=>{$(id).textContent=message;$(id).hidden=!message;};
   const remember=()=>{try{storage.setItem(ACTIVE_KEY,JSON.stringify({id:activeId,revision,projectId:preferredProject,selectedProject}));}catch{}};
   const currentRecord=data=>data.compositions.find(item=>item.id===activeId);
-  const isSaved=()=>{try{const item=currentRecord(library.read());return !!item&&compositionScoreMatches(item.score,getScore());}catch{return false;}};
+  let lastSig=null,chain=Promise.resolve(),autoTimer=null;
+  const isSaved=()=>{try{const item=currentRecord(library.read());return !!item&&(compositionScoreMatches(item.score,getScore())||JSON.stringify(getScore())===lastSig);}catch{return false;}};
+  // Saves the open composition (creating it in the current project the first time) without any prompt.
+  function autosave(){
+    clearTimeout(autoTimer);
+    chain=chain.then(async()=>{
+      const score=getScore();if(!score.input?.trim())return true;
+      const sig=JSON.stringify(score);if(sig===lastSig&&currentRecord(library.read()))return true;
+      const item=await library.save(score,currentRecord(library.read())?.projectId||preferredProject,activeId,revision);
+      activeId=item.id;revision=item.revision;preferredProject=item.projectId;lastSig=sig;remember();refreshCurrent();
+      if(!$('projects-view').hidden)refresh();
+      return true;
+    }).catch(()=>false);
+    return chain;
+  }
+  const scheduleAutosave=()=>{clearTimeout(autoTimer);autoTimer=setTimeout(autosave,1200);};
   function refreshCurrent(){
     try{const data=library.read(),item=currentRecord(data),project=data.projects.find(record=>record.id===(item?.projectId||preferredProject));
       $('composition-project').textContent=project?.name||'Unfiled';$('composition-state').textContent=item?(isSaved()?'Saved composition':'Unsaved changes'):'Unsaved composition';
@@ -42,11 +57,11 @@ export function createProjectLibrary({getScore,onOpen,onNew,onSaved,onResume,onV
   }
   function showLibrary({focus=true}={}){showView('projects',{focus});try{refresh();refreshCurrent();}catch(exception){error('library-error',exception.message);}}
   function resume(){showView('editor');onResume?.();}
-  function startNew(){switchTo(()=>{activeId=null;revision=null;preferredProject=selectedProject;remember();showView('editor');onNew();refreshCurrent();});}
-  function activate(item){item=library.read().compositions.find(record=>record.id===item.id);if(!item)throw new Error('This composition no longer exists.');activeId=item.id;revision=item.revision;preferredProject=item.projectId;selectedProject=item.projectId;remember();showView('editor');onOpen(item.score);refreshCurrent();}
-  function switchTo(callback){
-    if(getScore().input?.trim()&&!isSaved()){pendingSwitch=callback;$('switch-dialog').showModal();}
-    else callback();
+  function startNew(){switchTo(()=>{activeId=null;revision=null;lastSig=null;preferredProject=selectedProject;remember();showView('editor');onNew();refreshCurrent();});}
+  function activate(item){item=library.read().compositions.find(record=>record.id===item.id);if(!item)throw new Error('This composition no longer exists.');activeId=item.id;revision=item.revision;preferredProject=item.projectId;selectedProject=item.projectId;remember();showView('editor');onOpen(item.score);lastSig=JSON.stringify(getScore());refreshCurrent();}
+  async function switchTo(callback){
+    if(getScore().input?.trim()&&!isSaved()&&!await autosave()){pendingSwitch=callback;$('switch-dialog').showModal();return;}
+    callback();
   }
   function showSave(done=null){
     try{const data=library.read(),item=currentRecord(data);afterSave=done;error('save-error','');$('save-name').value=getScore().title||'Untitled composition';fillProjects($('save-project'),item?.projectId||preferredProject);$('save-copy').checked=false;$('save-copy-label').hidden=!item;$('save-dialog-title').textContent=item?'Save composition':'Save a composition';$('save-new-project').value='';$('save-dialog').showModal();$('save-name').focus();}catch(exception){notify(exception.message);}
@@ -75,7 +90,7 @@ export function createProjectLibrary({getScore,onOpen,onNew,onSaved,onResume,onV
   $('save-add-project').addEventListener('click',mutation(async()=>{try{const project=await library.createProject($('save-new-project').value);fillProjects($('save-project'),project.id);$('save-new-project').value='';error('save-error','');}catch(exception){error('save-error',exception.message);}}));
   $('save-composition-form').addEventListener('submit',mutation(async event=>{event.preventDefault();try{
     const item=await library.save({...getScore(),title:$('save-name').value},$('save-project').value,$('save-copy').checked?null:activeId,$('save-copy').checked?null:revision);
-    activeId=item.id;revision=item.revision;preferredProject=item.projectId;selectedProject=item.projectId;remember();onSaved(item.score);refreshCurrent();$('save-dialog').close();if(!$('projects-view').hidden)refresh();notify('Composition saved to project.');const done=afterSave;afterSave=null;done?.();
+    activeId=item.id;revision=item.revision;preferredProject=item.projectId;selectedProject=item.projectId;lastSig=JSON.stringify(item.score);remember();onSaved(item.score);refreshCurrent();$('save-dialog').close();if(!$('projects-view').hidden)refresh();notify('Composition saved to project.');const done=afterSave;afterSave=null;done?.();
   }catch(exception){error('save-error',exception.message);}}));
   $('switch-save').addEventListener('click',()=>{$('switch-dialog').close();const callback=pendingSwitch;pendingSwitch=null;showSave(callback);});
   $('switch-discard').addEventListener('click',()=>{$('switch-dialog').close();const callback=pendingSwitch;pendingSwitch=null;callback?.();});
@@ -85,5 +100,6 @@ export function createProjectLibrary({getScore,onOpen,onNew,onSaved,onResume,onV
   $('library-backup-file').addEventListener('change',mutation(async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>20000000)throw new Error('Choose a library backup smaller than 20 MB.');const count=await library.restore(JSON.parse(await file.text()));refresh();refreshCurrent();notify(`${count} ${count===1?'composition':'compositions'} added. Existing saves were kept.`);}catch(exception){error('library-error',exception.message);}event.target.value='';}));
   window.addEventListener('storage',event=>{if(event.key===(storage.eventKey?.(LIBRARY_KEY)??LIBRARY_KEY)){refreshCurrent();if(!$('projects-view').hidden)try{refresh();}catch(exception){error('library-error',exception.message);}}});
   window.addEventListener('composer-library-refreshed',()=>{refreshCurrent();if(!$('projects-view').hidden)refresh();});
-  refreshCurrent();showLibrary({focus:false});return {refreshCurrent,showLibrary,detach(){activeId=null;revision=null;preferredProject=UNFILED;remember();refreshCurrent();}};
+  refreshCurrent();showLibrary({focus:false});document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave();});window.addEventListener('pagehide',autosave);
+  return {refreshCurrent,scheduleAutosave,showLibrary,detach(){activeId=null;revision=null;lastSig=null;preferredProject=UNFILED;remember();refreshCurrent();}};
 }

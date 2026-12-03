@@ -8,7 +8,7 @@ import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=18';
 import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
-import {createProjectLibrary} from './library-ui.js?v=17';
+import {createProjectLibrary} from './library-ui.js?v=18';
 import {openCloudSession} from './cloud-session.js';
 import {loadSystem,saveSystem,applySystemTheme} from './system-preference.js?v=1';
 const cloud=await openCloudSession();
@@ -33,7 +33,7 @@ const displayKey=key=>key.replace('#','♯').replace('b','♭');
 $('score-scale').replaceChildren(...[...$('key').options].map(option=>{const copy=option.cloneNode(true);copy.value=option.value;copy.textContent=`${option.textContent} major`;return copy;}));
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function updateCount(){const count=$('notes').value.trim().split(/\s+|\|+/).filter(Boolean).length;$('token-count').textContent=`${count} ${count===1?'note':'notes'}`;}
-function persist(){try{draftStorage.setItem(storageKey,JSON.stringify({draft:readForm(),rendered:currentScore?scoreConfig(currentScore):null}));$('save-status').innerHTML='<svg><use href="#i-check"/></svg>Draft saved on this device';}catch{$('save-status').textContent='Storage unavailable';$('save-status').title='Export a score project to save a copy.';}libraryUI?.refreshCurrent();}
+function persist(){try{draftStorage.setItem(storageKey,JSON.stringify({draft:readForm(),rendered:currentScore?scoreConfig(currentScore):null}));$('save-status').innerHTML='<svg><use href="#i-check"/></svg>Draft saved on this device';}catch{$('save-status').textContent='Storage unavailable';$('save-status').title='Export a score project to save a copy.';}libraryUI?.refreshCurrent();libraryUI?.scheduleAutosave();}
 function changed(){arrangementEditor?.refresh();dirty=true;$('pending').hidden=false;$('save-status').textContent='Saving…';updateCount();clearTimeout(saveTimer);saveTimer=setTimeout(persist,300);}
 function updatePaletteMapping(config){
   const notes=scaleMapping(config.key,Number(config.octave)),mode=config.inputNotation||'swara';
@@ -321,10 +321,10 @@ $('score-form').addEventListener('submit',event=>{event.preventDefault();generat
 for(const id of fields)fieldElement(id).addEventListener('input',()=>{
   if(id==='inputNotation'){changeInputNotation();return;}
   if(id==='key'){changeScale($('key').value);return;}
-  if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();if(!$('notes').value.trim()){changed();renderEmpty();}else if(currentScore&&!dirty){generate({quiet:true});tidy();}else changed();}
+  if(id==='barsPerLine'){stopPlayback();arrangementEditor.refresh();entryChanged();tidy();}
   else if(id==='labels'&&currentScore&&!dirty){stopPlayback();currentScore.labels=$('labels').value;render(currentScore);persist();}
   else if(id==='input'){entryChanged(450);}
-  else{changed();if(id==='octave')updatePaletteMapping(readForm());}
+  else{if(id==='octave')updatePaletteMapping(readForm());entryChanged(350);}
 });
 $('score-scale').addEventListener('input',event=>changeScale(event.target.value));
 $('play').addEventListener('click',play);
