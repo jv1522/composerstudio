@@ -27,7 +27,7 @@ test('octave dots replace (+n) in the text box and still compile',()=>{
   assert.equal(shiftTokenOctave('rest',1),null);
 });
 
-import {setHairpin} from '../dist/note-editing.js';
+import {setHairpin,setSlur} from '../dist/note-editing.js';
 test('thirty-second notes compile and a hairpin marks a loudness ramp',()=>{
   const score=compileScore({...base,input:'sa:0.125 ri:0.125 ga:0.75 ma:3'});
   assert.equal(score.events[0].units,.5);assert.equal(score.measures[0][0].duration.type,'32nd');
@@ -37,4 +37,13 @@ test('thirty-second notes compile and a hairpin marks a loudness ramp',()=>{
   assert.deepEqual(setHairpin(['sa:2','ri','|','ga'],0,2,'dim'),['sa:2>','ri','|','ga!']);
   assert.deepEqual(setHairpin(['sa:2>','ri','|','ga!'],0,2,null),['sa:2','ri','|','ga']);
   assert.deepEqual(splitTokens(['sa:1<'],0,[.5,.5]),['sa:0.125<','sa:0.125']);
+});
+test('slur marks parse, flag legato notes and survive edits',()=>{
+  const score=compileScore({...base,input:'sa{ ri(+1) ga}'});
+  assert.deepEqual(score.slurs,[{from:0,to:2}]);
+  assert.deepEqual(score.events.map(e=>!!e.legato),[true,true,false]);
+  assert.deepEqual(setSlur(['sa','ri','|','ga'],0,2,true),['sa{','ri','|','ga}']);
+  assert.deepEqual(setSlur(['sa{','ri','|','ga}'],0,2,false),['sa','ri','|','ga']);
+  assert.deepEqual(setHairpin(['sa{','ri}'],0,1,'cresc'),['sa<{','ri}!']);
+  assert.deepEqual(splitTokens(['sa:1{}'],0,[.5,.5]),['sa:0.125{','sa:0.125}']);
 });

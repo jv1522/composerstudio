@@ -41,13 +41,13 @@ export function displayTokens(text){
 export function shiftTokenOctave(token,delta){
   const decomposed=token.replace(/\u0131/g,'i').normalize('NFD');let marked=0;
   for(const char of decomposed)marked+=OCTAVE_MARKS[char]||0;
-  const match=/^([a-z#♯♭]+)(?:\(([+-]?\d+)\))?(:[^<>!]*)?([<>!]*)$/i.exec(decomposed.replace(/[\u0300-\u036f]/g,''));
+  const match=/^([a-z#♯♭]+)(?:\(([+-]?\d+)\))?(:[^<>!{}]*)?([<>!{}]*)$/i.exec(decomposed.replace(/[\u0300-\u036f]/g,''));
   if(!match||/^(rest|-)$/i.test(match[1]))return null;
   const total=Math.max(-4,Math.min(4,marked+Number(match[2]||0)+delta)),parts=/^(.*?)([#♯])?$/.exec(match[1]);
   return dotted(parts[1],total)+(parts[2]||'')+(match[3]||'')+(match[4]||'');
 }
 function parseInputToken(token,mode,key){
-  const marks=/[<>!]+$/.exec(token)?.[0]||'';token=token.slice(0,token.length-marks.length);
+  const marks=/[<>!{}]+$/.exec(token)?.[0]||'';token=token.slice(0,token.length-marks.length);
   const decomposed=token.replace(/\u0131/g,'i').normalize('NFD');let markShift=0;
   for(const char of decomposed)markShift+=OCTAVE_MARKS[char]||0;
   token=decomposed.replace(/[\u0300-\u036f]/g,'');
@@ -147,7 +147,7 @@ export function compileScore(config) {
   const tokens = String(config.input).replace(/\|+/g,' | ').trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) throw new Error(`Add some notes first. Try: ${inputNotation==='western'?KEYS[config.key].join(' '):inputNotation==='solfege'?SOLFEGE.join(' '):SWARAS.join(' ')}`);
   if (tokens.length>1024) throw new Error('Please keep each score to 1,024 input tokens or fewer.');
-  const events=[],hairpins=[];let openHairpin=null;
+  const events=[],hairpins=[],slurs=[];let openHairpin=null,openSlur=null;
   let totalUnits=0;
   for (let i=0;i<tokens.length;i++) {
     const token=tokens[i];
@@ -164,6 +164,8 @@ export function compileScore(config) {
     const label=rest?'rest':swara+(accidental?'#':'')+(shift?`(${shift>0?'+':''}${shift})`:'');
     const noteId=events.length;
     for(const mark of parsed.marks||''){
+      if(mark==='{'){openSlur=noteId;continue;}
+      if(mark==='}'){if(openSlur!==null&&noteId>openSlur)slurs.push({from:openSlur,to:noteId});openSlur=null;continue;}
       if(mark==='!'){if(openHairpin&&noteId>openHairpin.from)hairpins.push({...openHairpin,to:noteId});openHairpin=null;}
       else{if(openHairpin&&noteId>openHairpin.from)hairpins.push({...openHairpin,to:noteId});openHairpin={type:mark==='<'?'cresc':'dim',from:noteId};}
     }
@@ -173,6 +175,8 @@ export function compileScore(config) {
   }
   if(!events.length) throw new Error('Add at least one note or rest.');
   if(openHairpin&&events.length-1>openHairpin.from)hairpins.push({...openHairpin,to:events.length-1});
+  if(openSlur!==null&&events.length-1>openSlur)slurs.push({from:openSlur,to:events.length-1});
+  for(const slur of slurs)for(let id=slur.from;id<slur.to;id++)events[id].legato=true;
   // Playback loudness: base level, ramped across each hairpin and held at its end level afterwards.
   {let level=.8,next=0;
     for(const event of events){
@@ -197,7 +201,7 @@ export function compileScore(config) {
     }
   }
   const arrangement=validateArrangement(config.arrangement,measures.length);
-  const score={...config,inputNotation,composerName,arrangement,barsPerLine,title:String(config.title||'Untitled etude').trim()||'Untitled etude',tempo,numerator,denominator,barUnits,events,hairpins,measures,totalUnits,padding,meter:`${numerator}/${denominator}`};
+  const score={...config,inputNotation,composerName,arrangement,barsPerLine,title:String(config.title||'Untitled etude').trim()||'Untitled etude',tempo,numerator,denominator,barUnits,events,hairpins,slurs,measures,totalUnits,padding,meter:`${numerator}/${denominator}`};
   score.performance=buildPerformance(score);
   return score;
 }

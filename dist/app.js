@@ -1,7 +1,7 @@
-import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=27';
+import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=28';
 import {playNote,preload} from './instrument.js?v=3';
 import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
-import {createNoteEditing,tagNotes} from './note-editing.js?v=2';
+import {createNoteEditing,tagNotes} from './note-editing.js?v=3';
 import {installDottedValue,createNoteCursor,formatLines,visibleChars} from './note-text.js?v=9';
 import {scheduleBacking,scheduleMood,tonicPitchClass} from './backing.js?v=2';
 import {createPiano} from './keyboard.js?v=4';
@@ -181,6 +181,16 @@ function render(score){
         for(const [key,value]of Object.entries({class:'hairpin','data-hairpin':hairpin.type,fill:'none',stroke:'#4a4234','stroke-width':1.2,'stroke-linecap':'round','aria-label':hairpin.type==='cresc'?'crescendo':'decrescendo'}))path.setAttribute(key,value);
         systemGroup.append(path);hairpinBottom=hy+16;
       }
+      for(const slur of score.slurs||[]){
+        const inRow=allParts.filter(item=>item.rowGroup===systemGroup&&item.part.first&&item.part.id>=slur.from&&item.part.id<=slur.to);
+        if(!inRow.length)continue;
+        const first=inRow[0],last=inRow.at(-1),pick=item=>{const e=item.note.getStemExtents();return Math.min(e.topY,e.baseY);};
+        const x1=first.note.getAbsoluteX()+(first.part.id===slur.from?5:-4),x2=last.note.getAbsoluteX()+(last.part.id===slur.to?5:16),top=Math.min(...inRow.map(pick))-3,rise=Math.min(10,5+(x2-x1)/20);
+        const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d',`M${x1},${top} Q${(x1+x2)/2},${top-rise*2} ${x2},${top}`);
+        for(const [key,value]of Object.entries({class:'slur','data-slur':'',fill:'none',stroke:'#4a4234','stroke-width':1.4,'stroke-linecap':'round','aria-label':'slur'}))path.setAttribute(key,value);
+        systemGroup.append(path);
+      }
       const navigationY=Math.max(y+125,baseline+belowDots*5+30,hairpinBottom);
       for(const entry of rowNavigation){
         let markerY=navigationY;
@@ -275,12 +285,12 @@ async function play(){
     // Reveal mode: the page stays fixed; notes (and the beams/ties that join them) fade in as they are played.
     const scoreRoot=$('score-pages');$('score-viewport').classList.add('reveal-play');
     for(const r of renderedNotes)r.note.getSVGElement()?.classList.add('unrevealed');
-    const joins=[...scoreRoot.querySelectorAll('.vf-beam,.vf-curve,.vf-stavetie,.hairpin')].map(el=>({el,system:el.closest('[data-score-system]'),right:el.getBoundingClientRect().right}));
+    const joins=[...scoreRoot.querySelectorAll('.vf-beam,.vf-curve,.vf-stavetie,.hairpin,.slur')].map(el=>({el,system:el.closest('[data-score-system]'),right:el.getBoundingClientRect().right}));
     joins.forEach(j=>j.el.classList.add('unrevealed'));const reached=new Map();
     // Follow the finite play order; merge tied fragments within each section visit.
     for(const event of currentScore.performance.events){
       const offset=event.start/4*beatSeconds,duration=event.units/4*beatSeconds;
-      if(!event.rest){session.oscillators.push(playNote(audioContext,{midi:event.pitch.midi,when:start+offset,duration,volume:(event.vol??.8)/.8}));}
+      if(!event.rest){session.oscillators.push(playNote(audioContext,{midi:event.pitch.midi,when:start+offset,duration:event.legato?duration+.06:duration,volume:(event.vol??.8)/.8}));}
       session.cues.push({at:start+offset,event});
     }
     // Cues follow the audio clock (minus output latency) so the highlight lands with the heard note.

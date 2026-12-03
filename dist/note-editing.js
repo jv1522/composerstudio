@@ -1,6 +1,7 @@
 // Direct editing on the staff: drag across repeated notes to merge them, right-click a long note to split it.
 const NAMES={16:'whole',12:'dotted half',8:'half',6:'dotted quarter',4:'quarter',3:'dotted eighth',2:'eighth',1:'sixteenth',.5:'thirty-second'};
-const MARKS=/[<>!]+$/;
+const MARKS=/[<>!{}]+$/;
+const END_MARKS=/[!}]/g;
 const marksOf=token=>MARKS.exec(token)?.[0]||'';
 const partsLabel=parts=>{const groups=[];for(const part of parts){const last=groups.at(-1);if(last&&last.part===part)last.count++;else groups.push({part,count:1});}return groups.map(({part,count})=>count>1?`${count} × ${NAMES[part]}`:NAMES[part]).join(' + ');};
 export const tokensOf=text=>String(text).replace(/\|+/g,' | ').trim().split(/\s+/).filter(Boolean);
@@ -15,7 +16,7 @@ export function mergeTokens(tokens,events,from,to){
   tokens.forEach((token,index)=>{
     if(token==='|'){if(eventId>=lo&&eventId<hi)return;out.push(token);return;}
     eventId++;
-    if(eventId===lo){const all=tokens.filter(t=>t!=='|').slice(lo,hi+1).map(marksOf).join(''),marks=marksOf(token).replace(/!/g,'')+(all.includes('!')?'!':'');out.push(`${baseName(token)}:${beatsText(units)}${marks}`);}else if(eventId>lo&&eventId<=hi)return;else out.push(token);
+    if(eventId===lo){const all=tokens.filter(t=>t!=='|').slice(lo,hi+1).map(marksOf).join(''),marks=marksOf(token).replace(END_MARKS,'')+(all.includes('!')?'!':'')+(all.includes('}')?'}':'');out.push(`${baseName(token)}:${beatsText(units)}${marks}`);}else if(eventId>lo&&eventId<=hi)return;else out.push(token);
   });
   return indexes.length?out:null;
 }
@@ -38,7 +39,7 @@ export function splitTokens(tokens,eventId,parts){
   for(const token of tokens){
     if(token==='|'){out.push(token);continue;}
     current++;
-    if(current===eventId){const marks=marksOf(token),start=marks.replace(/!/g,''),end=marks.includes('!')?'!':'';parts.forEach((part,index)=>out.push(`${baseName(token)}:${beatsText(part)}${index===0?start:''}${index===parts.length-1?end:''}`));}else out.push(token);
+    if(current===eventId){const marks=marksOf(token),start=marks.replace(END_MARKS,''),end=(marks.includes('!')?'!':'')+(marks.includes('}')?'}':'');parts.forEach((part,index)=>out.push(`${baseName(token)}:${beatsText(part)}${index===0?start:''}${index===parts.length-1?end:''}`));}else out.push(token);
   }
   return out;
 }
@@ -48,9 +49,19 @@ export function setHairpin(tokens,from,to,type){
   return tokens.map(token=>{
     if(token==='|')return token;
     id++;if(id<lo||id>hi)return token;
-    const base=token.replace(MARKS,'');
-    if(!type)return base;
-    return id===lo?base+(type==='cresc'?'<':'>'):id===hi?base+'!':base;
+    const kept=marksOf(token).replace(/[<>!]/g,''),base=token.replace(MARKS,'');
+    if(!type)return base+kept;
+    return id===lo?base+(type==='cresc'?'<':'>')+kept:id===hi?base+kept+'!':base+kept;
+  });
+}
+// Slur: { on the first note, } on the last; null clears the range.
+export function setSlur(tokens,from,to,on){
+  const lo=Math.min(from,to),hi=Math.max(from,to);let id=-1;
+  return tokens.map(token=>{
+    if(token==='|')return token;
+    id++;if(id<lo||id>hi)return token;
+    const kept=marksOf(token).replace(/[{}]/g,''),base=token.replace(MARKS,'');
+    return base+(on&&id===lo?'{':'')+kept+(on&&id===hi?'}':'');
   });
 }
 export function tagNotes(root,renderedNotes){
@@ -88,7 +99,7 @@ export function createNoteEditing({root,getScore,getText,setText,notify}){
       if(result){setText(result.join(' '));notify?.('Notes joined.');}
       return;
     }
-    openMenu(event,'Loudness across these notes',[['Crescendo (getting louder)','cresc'],['Decrescendo (getting softer)','dim'],['Clear crescendo / decrescendo',null]],type=>setText(setHairpin(tokensOf(getText()),id,target,type).join(' ')));
+    openMenu(event,'Mark these notes',[['Crescendo (getting louder)','cresc'],['Decrescendo (getting softer)','dim'],['Clear crescendo / decrescendo',null],['Slur (connect the notes)','slur'],['Clear slur','unslur']],type=>{const tokens=tokensOf(getText());setText((type==='slur'||type==='unslur'?setSlur(tokens,id,target,type==='slur'):setHairpin(tokens,id,target,type)).join(' '));});
   });
   function closeMenu(){menu?.remove();menu=null;}
   function openMenu(event,heading,items,choose){
