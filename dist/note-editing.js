@@ -102,7 +102,7 @@ export function createNoteEditing({root,getScore,getText,setText,notify}){
       if(result){setText(joinTokens(result));notify?.('Notes joined.');}
       return;
     }
-    openMenu(event,'Mark these notes',[['Crescendo (getting louder)','cresc'],['Decrescendo (getting softer)','dim'],['Clear crescendo / decrescendo',null],['Slur (connect the notes)','slur'],['Clear slur','unslur']],type=>{const tokens=tokensOf(getText());setText((type==='slur'||type==='unslur'?setSlur(tokens,id,target,type==='slur'):setHairpin(tokens,id,target,type)).join(' '));});
+    openMenu(event,'Mark these notes',[['Crescendo (getting louder)','cresc'],['Decrescendo (getting softer)','dim'],['Clear crescendo / decrescendo',null],['Slur (connect the notes)','slur'],['Clear slur','unslur']],type=>{const tokens=tokensOf(getText());setText(joinTokens(type==='slur'||type==='unslur'?setSlur(tokens,id,target,type==='slur'):setHairpin(tokens,id,target,type)));});
   });
   function closeMenu(){menu?.remove();menu=null;}
   function openMenu(event,heading,items,choose){

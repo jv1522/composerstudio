@@ -76,7 +76,7 @@ test('MIDI follows the same repeat and return sequence as live playback',()=>{
 
 import {formatLines} from '../dist/note-text.js';
 import {sectionsFromParagraphs} from '../dist/arrangement.js';
-import {tokensOf,joinTokens} from '../dist/note-editing.js';
+import {tokensOf,joinTokens,setSlur} from '../dist/note-editing.js';
 test('a blank line starts a section; single newlines do not',()=>{
   const text='sa ri ga ma\npa dha ni sa\n\nsa ni dha pa\nma ga ri sa';
   const score=compile({...base,input:text});
@@ -85,4 +85,10 @@ test('a blank line starts a section; single newlines do not',()=>{
   assert.equal(sectionsFromParagraphs('sa ri ga ma\npa dha ni sa',compile({...base,input:'sa ri ga ma pa dha ni sa'})).sections.length,1);
   assert.equal(formatLines(text,score,0).split('\n\n').length,2);
   assert.equal(joinTokens(tokensOf(text)),'sa ri ga ma pa dha ni sa\n\nsa ni dha pa ma ga ri sa');
+});
+test('marking notes in a multi-section score keeps the blank line and compiles',()=>{
+  const text='sa ri ga ma\n\nni sa dha pa';
+  const out=joinTokens(setSlur(tokensOf(text),4,5,true));
+  assert.equal(out,'sa ri ga ma\n\nni{ sa} dha pa');
+  compile({...base,input:out});
 });
