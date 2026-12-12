@@ -47,3 +47,19 @@ test('slur marks parse, flag legato notes and survive edits',()=>{
   assert.deepEqual(setHairpin(['sa{','ri}'],0,1,'cresc'),['sa<{','ri}!']);
   assert.deepEqual(splitTokens(['sa:1{}'],0,[.5,.5]),['sa:0.125{','sa:0.125}']);
 });
+
+test('formatted text with notes tied across bars still compiles',async()=>{
+  const {compileScore}=await import('../dist/core.js');
+  const {formatLines}=await import('../dist/note-text.js');
+  const {emptyArrangement}=await import('../dist/arrangement.js');
+  const base={title:'t',key:'D',meter:'4/4',duration:'1',octave:'4',tempo:'90',labels:'swara',barsPerLine:'2',inputNotation:'swara',composerName:'',arrangement:emptyArrangement()};
+  const input='sa:6 ni:2 sa dha:2 pa ma ga:2 ma dha:6 dha ni';
+  const score=compileScore({...base,input});
+  for(const width of [0,30,200]){
+    const text=formatLines(input,score,width);
+    assert.ok(text.includes('|'));
+    const again=compileScore({...base,input:text});
+    assert.equal(again.totalUnits,score.totalUnits);
+    assert.equal(again.events.length,score.events.length);
+  }
+});

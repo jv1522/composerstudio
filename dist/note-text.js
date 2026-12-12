@@ -63,18 +63,21 @@ export function createNoteCursor(textarea,{onChange}){
 // Lay the notes out like the sheet: one text line per staff line, bars divided by |.
 export function formatLines(text,score,maxChars=0){
   const tokens=String(text).replace(/\|+/g,' ').trim().split(/\s+/).filter(Boolean);
-  const barOf=new Map();
-  score.measures.forEach((notes,bar)=>{for(const note of notes)if(note.first&&note.id>=0&&!barOf.has(note.id))barOf.set(note.id,bar);});
-  if(!tokens.length||barOf.size!==tokens.length)return null;
-  const bars=[];tokens.forEach((token,id)=>{const bar=barOf.get(id);(bars[bar]??=[]).push(token);});
-  const filled=bars.filter(Boolean).map(bar=>bar.join(' ')),lines=[];
+  const barUnits=score.barUnits,starts=new Map(score.events.map(event=>[event.id,event.start]));
+  if(!tokens.length||starts.size!==tokens.length)return null;
+  // A | is only valid where a bar really ends, so a note tied across a bar line stays in its group.
+  const groups=[];tokens.forEach((token,id)=>{const start=starts.get(id);if(!groups.length||start%barUnits===0)groups.push({tokens:[],start});groups.at(-1).tokens.push(token);});
+  groups.forEach((group,index)=>{const end=index+1<groups.length?groups[index+1].start:score.measures.length*barUnits;group.bars=Math.max(1,Math.round((end-group.start)/barUnits));group.text=group.tokens.join(' ');});
+  const lines=[];
   if(maxChars>0){
     let line='';
-    for(const bar of filled){const next=line?`${line} | ${bar}`:bar;if(line&&[...next.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].length>maxChars){lines.push(line);line=bar;}else line=next;}
+    for(const group of groups){const next=line?`${line} | ${group.text}`:group.text;if(line&&[...next.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].length>maxChars){lines.push(line);line=group.text;}else line=next;}
     if(line)lines.push(line);
   }else{
     const perLine=Number(score.barsPerLine)||2;
-    for(let index=0;index<filled.length;index+=perLine)lines.push(filled.slice(index,index+perLine).join(' | '));
+    let line=[],bars=0;
+    for(const group of groups){if(line.length&&bars+group.bars>perLine){lines.push(line.join(' | '));line=[];bars=0;}line.push(group.text);bars+=group.bars;}
+    if(line.length)lines.push(line.join(' | '));
   }
   return lines.join('\n');
 }
