@@ -4,7 +4,10 @@ const MARKS=/[<>!{}]+$/;
 const END_MARKS=/[!}]/g;
 const marksOf=token=>MARKS.exec(token)?.[0]||'';
 const partsLabel=parts=>{const groups=[];for(const part of parts){const last=groups.at(-1);if(last&&last.part===part)last.count++;else groups.push({part,count:1});}return groups.map(({part,count})=>count>1?`${count} × ${NAMES[part]}`:NAMES[part]).join(' + ');};
-export const tokensOf=text=>String(text).replace(/\|+/g,' | ').trim().split(/\s+/).filter(Boolean);
+// A blank line in the notes box starts a new section; it travels through edits as the ¶ token.
+export const isBreak=token=>token==='|'||token==='¶';
+export const tokensOf=text=>String(text).replace(/\|+/g,' | ').replace(/\n[ \t]*\n\s*/g,' ¶ ').trim().split(/\s+/).filter(Boolean);
+export const joinTokens=tokens=>tokens.join(' ').replace(/ ?¶ ?/g,'\n\n');
 const beatsText=units=>String(units/4);
 const baseName=token=>token.replace(MARKS,'').replace(/:.*$/,'');
 const sameNote=(a,b)=>a.rest===b.rest&&a.swara===b.swara&&!!a.accidental===!!b.accidental&&(a.octaveShift||0)===(b.octaveShift||0);
@@ -14,13 +17,13 @@ export function mergeTokens(tokens,events,from,to){
   const units=events.slice(lo,hi+1).reduce((sum,event)=>sum+event.units,0),indexes=eventIndexes(tokens);
   const out=[];let eventId=-1;
   tokens.forEach((token,index)=>{
-    if(token==='|'){if(eventId>=lo&&eventId<hi)return;out.push(token);return;}
+    if(isBreak(token)){if(eventId>=lo&&eventId<hi)return;out.push(token);return;}
     eventId++;
-    if(eventId===lo){const all=tokens.filter(t=>t!=='|').slice(lo,hi+1).map(marksOf).join(''),marks=marksOf(token).replace(END_MARKS,'')+(all.includes('!')?'!':'')+(all.includes('}')?'}':'');out.push(`${baseName(token)}:${beatsText(units)}${marks}`);}else if(eventId>lo&&eventId<=hi)return;else out.push(token);
+    if(eventId===lo){const all=tokens.filter(t=>!isBreak(t)).slice(lo,hi+1).map(marksOf).join(''),marks=marksOf(token).replace(END_MARKS,'')+(all.includes('!')?'!':'')+(all.includes('}')?'}':'');out.push(`${baseName(token)}:${beatsText(units)}${marks}`);}else if(eventId>lo&&eventId<=hi)return;else out.push(token);
   });
   return indexes.length?out:null;
 }
-const eventIndexes=tokens=>tokens.map((token,index)=>token==='|'?-1:index).filter(index=>index>=0);
+const eventIndexes=tokens=>tokens.map((token,index)=>isBreak(token)?-1:index).filter(index=>index>=0);
 const FINE={4:[[2,2],[2,1,1],[1,1,2],[1,1,1,1],[.5,.5,.5,.5,.5,.5,.5,.5]],2:[[1,1],[1,.5,.5],[.5,.5,1],[.5,.5,.5,.5]],1:[[.5,.5]]};
 export function splitOptions(units){
   if(FINE[units])return FINE[units].map(parts=>[...parts]);
@@ -37,7 +40,7 @@ export function splitOptions(units){
 export function splitTokens(tokens,eventId,parts){
   const out=[];let current=-1;
   for(const token of tokens){
-    if(token==='|'){out.push(token);continue;}
+    if(isBreak(token)){out.push(token);continue;}
     current++;
     if(current===eventId){const marks=marksOf(token),start=marks.replace(END_MARKS,''),end=(marks.includes('!')?'!':'')+(marks.includes('}')?'}':'');parts.forEach((part,index)=>out.push(`${baseName(token)}:${beatsText(part)}${index===0?start:''}${index===parts.length-1?end:''}`));}else out.push(token);
   }
@@ -47,7 +50,7 @@ export function splitTokens(tokens,eventId,parts){
 export function setHairpin(tokens,from,to,type){
   const lo=Math.min(from,to),hi=Math.max(from,to);let id=-1;
   return tokens.map(token=>{
-    if(token==='|')return token;
+    if(isBreak(token))return token;
     id++;if(id<lo||id>hi)return token;
     const kept=marksOf(token).replace(/[<>!]/g,''),base=token.replace(MARKS,'');
     if(!type)return base+kept;
@@ -58,7 +61,7 @@ export function setHairpin(tokens,from,to,type){
 export function setSlur(tokens,from,to,on){
   const lo=Math.min(from,to),hi=Math.max(from,to);let id=-1;
   return tokens.map(token=>{
-    if(token==='|')return token;
+    if(isBreak(token))return token;
     id++;if(id<lo||id>hi)return token;
     const kept=marksOf(token).replace(/[{}]/g,''),base=token.replace(MARKS,'');
     return base+(on&&id===lo?'{':'')+kept+(on&&id===hi?'}':'');
@@ -96,7 +99,7 @@ export function createNoteEditing({root,getScore,getText,setText,notify}){
     if(target==null||target===id)return;
     if(!event.shiftKey&&validRange(id,target,events)){
       const result=mergeTokens(tokensOf(getText()),events,id,target);
-      if(result){setText(result.join(' '));notify?.('Notes joined.');}
+      if(result){setText(joinTokens(result));notify?.('Notes joined.');}
       return;
     }
     openMenu(event,'Mark these notes',[['Crescendo (getting louder)','cresc'],['Decrescendo (getting softer)','dim'],['Clear crescendo / decrescendo',null],['Slur (connect the notes)','slur'],['Clear slur','unslur']],type=>{const tokens=tokensOf(getText());setText((type==='slur'||type==='unslur'?setSlur(tokens,id,target,type==='slur'):setHairpin(tokens,id,target,type)).join(' '));});
@@ -119,7 +122,7 @@ export function createNoteEditing({root,getScore,getText,setText,notify}){
     const options=splitOptions(score.events[id].units);
     if(!options.length)return;
     event.preventDefault();
-    openMenu(event,`Split ${NAMES[score.events[id].units]||'note'} into`,options.map(parts=>[partsLabel(parts),parts]),parts=>setText(splitTokens(tokensOf(getText()),id,parts).join(' ')));
+    openMenu(event,`Split ${NAMES[score.events[id].units]||'note'} into`,options.map(parts=>[partsLabel(parts),parts]),parts=>setText(joinTokens(splitTokens(tokensOf(getText()),id,parts))));
   });
   document.addEventListener('pointerdown',event=>{if(menu&&!menu.contains(event.target))closeMenu();},true);
   document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});

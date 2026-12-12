@@ -8,6 +8,21 @@ export function sectionsFromLines(measures,barsPerLine=2){
   }
   return {enabled:true,sections,order:sections.map(section=>section.id)};
 }
+// Sections follow the writer's paragraphs: a blank line starts the next section.
+export function sectionsFromParagraphs(text,score){
+  const sizes=String(text).replace(/\|+/g,' ').split(/\n[ \t]*\n/).map(part=>part.trim().split(/\s+/).filter(Boolean).length).filter(Boolean);
+  const barCount=score.measures.length,sections=[];let token=0;
+  for(const size of sizes){
+    const event=score.events[token];token+=size;
+    if(!event)break;
+    const startBar=Math.floor(event.start/score.barUnits)+1;
+    if(sections.length&&startBar<=sections.at(-1).startBar)continue;
+    if(sections.length>=64)throw new Error('Use no more than 64 sections.');
+    sections.push({id:`section-${sections.length+1}`,name:sectionName(sections.length),startBar,endBar:barCount,plays:1});
+  }
+  sections.forEach((section,index)=>{if(sections[index+1])section.endBar=sections[index+1].startBar-1;});
+  return {enabled:true,sections,order:sections.map(section=>section.id)};
+}
 export const isOpenEndedSection=section=>section.openEnded===true||section.endBar==null||(typeof section.endBar==='string'&&!section.endBar.trim());
 export const sectionEndBar=(section,barCount)=>isOpenEndedSection(section)?barCount:Number(section.endBar);
 export function validateArrangement(value,barCount){

@@ -73,3 +73,16 @@ function midiNoteOns(bytes){
 test('MIDI follows the same repeat and return sequence as live playback',()=>{
   assert.deepEqual(midiNoteOns(toMIDI(compile({arrangement:plan}))),[[62,0],[62,1920],[64,3840],[62,5760],[62,7680],[66,9600],[62,11520],[62,13440]]);
 });
+
+import {formatLines} from '../dist/note-text.js';
+import {sectionsFromParagraphs} from '../dist/arrangement.js';
+import {tokensOf,joinTokens} from '../dist/note-editing.js';
+test('a blank line starts a section; single newlines do not',()=>{
+  const text='sa ri ga ma\npa dha ni sa\n\nsa ni dha pa\nma ga ri sa';
+  const score=compile({...base,input:text});
+  const {sections}=sectionsFromParagraphs(text,score);
+  assert.deepEqual(sections.map(s=>[s.startBar,s.endBar]),[[1,2],[3,4]]);
+  assert.equal(sectionsFromParagraphs('sa ri ga ma\npa dha ni sa',compile({...base,input:'sa ri ga ma pa dha ni sa'})).sections.length,1);
+  assert.equal(formatLines(text,score,0).split('\n\n').length,2);
+  assert.equal(joinTokens(tokensOf(text)),'sa ri ga ma pa dha ni sa\n\nsa ni dha pa ma ga ri sa');
+});

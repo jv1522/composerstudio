@@ -1,4 +1,4 @@
-import {validateArrangement,buildPerformance,rehearsalLabels} from './arrangement.js?v=17';
+import {validateArrangement,buildPerformance,rehearsalLabels} from './arrangement.js?v=18';
 export const SWARAS = ['sa', 'ri', 'ga', 'ma', 'pa', 'dha', 'ni'];
 export const SOLFEGE = ['do', 're', 'mi', 'fa', 'so', 'la', 'ti'];
 export const INPUT_NOTATIONS = ['swara','solfege','western'];

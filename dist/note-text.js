@@ -60,26 +60,33 @@ export function createNoteCursor(textarea,{onChange}){
   paint();return {paint};
 }
 
-// Lay the notes out like the sheet: one text line per staff line, bars divided by |.
+// Lay the notes out like the sheet: bars divided by |, wrapped to the box width.
+// A blank line in the text marks a new section and is kept.
 export function formatLines(text,score,maxChars=0){
-  const tokens=String(text).replace(/\|+/g,' ').trim().split(/\s+/).filter(Boolean);
-  const barUnits=score.barUnits,starts=new Map(score.events.map(event=>[event.id,event.start]));
-  if(!tokens.length||starts.size!==tokens.length)return null;
-  // A | is only valid where a bar really ends, so a note tied across a bar line stays in its group.
-  const groups=[];tokens.forEach((token,id)=>{const start=starts.get(id);if(!groups.length||start%barUnits===0)groups.push({tokens:[],start});groups.at(-1).tokens.push(token);});
-  groups.forEach((group,index)=>{const end=index+1<groups.length?groups[index+1].start:score.measures.length*barUnits;group.bars=Math.max(1,Math.round((end-group.start)/barUnits));group.text=group.tokens.join(' ');});
-  const lines=[];
-  if(maxChars>0){
-    let line='';
-    for(const group of groups){const next=line?`${line} | ${group.text}`:group.text;if(line&&[...next.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].length>maxChars){lines.push(line);line=group.text;}else line=next;}
-    if(line)lines.push(line);
-  }else{
-    const perLine=Number(score.barsPerLine)||2;
-    let line=[],bars=0;
-    for(const group of groups){if(line.length&&bars+group.bars>perLine){lines.push(line.join(' | '));line=[];bars=0;}line.push(group.text);bars+=group.bars;}
-    if(line.length)lines.push(line.join(' | '));
-  }
-  return lines.join('\n');
+  const paragraphs=String(text).replace(/\|+/g,' ').split(/\n[ \t]*\n/).map(part=>part.trim().split(/\s+/).filter(Boolean)).filter(part=>part.length);
+  const barUnits=score.barUnits,starts=new Map(score.events.map(event=>[event.id,event]));
+  const count=paragraphs.reduce((sum,part)=>sum+part.length,0);
+  if(!count||starts.size!==count)return null;
+  const plain=value=>[...value.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].length;
+  let id=0;
+  return paragraphs.map(tokens=>{
+    // A | is only valid where a bar really ends, so a note tied across a bar line stays in its group.
+    const groups=[];
+    tokens.forEach((token,index)=>{const event=starts.get(id++);if(!groups.length||event.start%barUnits===0)groups.push({tokens:[],bars:0,start:event.start});const group=groups.at(-1);group.tokens.push(token);group.bars=Math.max(1,Math.ceil((event.start+event.units-group.start)/barUnits));});
+    groups.forEach(group=>{group.text=group.tokens.join(' ');});
+    const lines=[];
+    if(maxChars>0){
+      let line='';
+      for(const group of groups){const next=line?`${line} | ${group.text}`:group.text;if(line&&plain(next)>maxChars){lines.push(line);line=group.text;}else line=next;}
+      if(line)lines.push(line);
+    }else{
+      const perLine=Number(score.barsPerLine)||2;
+      let line=[],bars=0;
+      for(const group of groups){if(line.length&&bars+group.bars>perLine){lines.push(line.join(' | '));line=[];bars=0;}line.push(group.text);bars+=group.bars;}
+      if(line.length)lines.push(line.join(' | '));
+    }
+    return lines.join('\n');
+  }).join('\n\n');
 }
 
 // How many characters fit on one line of the box right now.

@@ -1,11 +1,11 @@
 import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=28';
 import {playNote,preload} from './instrument.js?v=3';
-import {emptyArrangement,scoreNotation,rehearsalLabels} from './arrangement.js?v=17';
-import {createNoteEditing,tagNotes,tokensOf} from './note-editing.js?v=4';
-import {installDottedValue,createNoteCursor,formatLines,visibleChars} from './note-text.js?v=9';
+import {emptyArrangement,scoreNotation,rehearsalLabels,sectionsFromParagraphs} from './arrangement.js?v=18';
+import {createNoteEditing,tagNotes,tokensOf,isBreak,joinTokens} from './note-editing.js?v=5';
+import {installDottedValue,createNoteCursor,formatLines,visibleChars} from './note-text.js?v=10';
 import {scheduleBacking,scheduleMood,tonicPitchClass} from './backing.js?v=2';
 import {createPiano} from './keyboard.js?v=4';
-import {createArrangementEditor} from './arrangement-ui.js?v=18';
+import {createArrangementEditor} from './arrangement-ui.js?v=19';
 import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=19';
@@ -27,7 +27,7 @@ const readForm=()=>({...readFields(),arrangement:arrangementEditor?.get()??empty
 const scoreConfig=score=>({...Object.fromEntries(fields.map(id=>[id,score[id]])),arrangement:score.arrangement??emptyArrangement()});
 function setForm(config){cursor=null;for(const id of fields)fieldElement(id).value=config[id]??initial[id];arrangementEditor.set(config.arrangement);currentInputNotation=$('inputNotation').value;currentInputKey=$('key').value;updateCount();updatePaletteMapping(readForm());}
 function showError(message){$('error').textContent=message;$('error').hidden=false;}
-arrangementEditor=createArrangementEditor($('arrangement-panel'),{scoreForLines:()=>compileScore({...readFields(),arrangement:emptyArrangement()}),barsPerLine:()=>Number($('barsPerLine').value),onChange:()=>{$('error').hidden=true;changed();}});
+arrangementEditor=createArrangementEditor($('arrangement-panel'),{scoreForLines:()=>compileScore({...readFields(),arrangement:emptyArrangement()}),getText:()=>$('notes').value,onChange:()=>{$('error').hidden=true;changed();}});
 const displayPitch=p=>p.name.replace('#','♯').replace('b','♭')+p.octave;
 const displayKey=key=>key.replace('#','♯').replace('b','♭');
 $('score-scale').replaceChildren(...[...$('key').options].map(option=>{const copy=option.cloneNode(true);copy.value=option.value;copy.textContent=`${option.textContent} major`;return copy;}));
@@ -82,6 +82,8 @@ function wrapScoreText(text,maxLength){const lines=[];let line='';for(const word
 function render(score){
   if(!window.Vex?.Flow)throw new Error('The notation library could not load. Refresh the page to try again.');
   const VF=window.Vex.Flow;
+  // Without a play order, a letter marks the start of each blank-line-separated paragraph.
+  const paragraphLetters=new Map(blankRender?[[0,'A']]:sectionsFromParagraphs($('notes').value,score).sections.map((section,index)=>[section.startBar-1,String.fromCharCode(65+index%26)]));
   const root=document.createDocumentFragment();renderedNotes=[];barBoxes=[];
   const navigation=scoreNotation(score);
   const rows=layoutRows(navigation.measures.map(measure=>measure.notes),score.barsPerLine).map(row=>row.map(measure=>({...measure,...navigation.measures[measure.index]})));
@@ -125,7 +127,7 @@ function render(score){
           else svgText(systemGroup,sign.text,x+3,y-43,12,'#304d39');
           context.closeGroup();
         }
-        const lineStart=!measure.section&&measureOffset===0,rowLetter=String.fromCharCode(65+(pageIndex*rowsPerPage+rowOffset)%26);
+        const rowLetter=paragraphLetters.get(measure.index),lineStart=!measure.section&&rowLetter!==undefined;
         if(sectionStart||lineStart){const text=svgText(systemGroup,measure.label??rowLetter,x+3,y-22,13,'#304d39','start','DM Sans, sans-serif','600');text.setAttribute('class','rehearsal-label');const box=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [key,value]of Object.entries({x:x-2,y:y-37,width:Math.max(22,(measure.label??rowLetter).length*11+9),height:22,fill:'none',stroke:'#304d39','stroke-width':1}))box.setAttribute(key,value);systemGroup.insertBefore(box,text);}
         if(sectionEnd?.plays>1)svgText(systemGroup,`${sectionEnd.plays}×`,x+staveWidth-9,y-5,11,'#567a60','end');
         svgText(systemGroup,String(measure.index+1),x+3,y-3,11,'#abb5ac');
@@ -268,10 +270,10 @@ function addToken(token){
   stopPlayback();const box=$('notes'),count=currentScore?.events.length||0;
   if(cursor!==null&&cursor<count){
     let id=-1;const keep=$('score-viewport').scrollTop;
-    box.value=tokensOf(box.value).map(item=>{
-      if(item==='|')return item;id++;if(id!==cursor)return item;
+    box.value=joinTokens(tokensOf(box.value).map(item=>{
+      if(isBreak(item))return item;id++;if(id!==cursor)return item;
       return token+(/:[^<>!{}]*/.exec(item)?.[0]||'')+(/[<>!{}]+$/.exec(item)?.[0]||'');
-    }).join(' ');
+    }));
     cursor++;entryChanged();tidy();$('score-viewport').scrollTop=keep;showCursor();return;
   }
   cursor=null;box.value=`${box.value.trim()} ${token}`.trim();entryChanged();tidy();revealEnd();
@@ -281,7 +283,7 @@ function removeLast(){
   stopPlayback();const box=$('notes'),count=currentScore?.events.length||0;
   if(cursor!==null&&cursor<count){
     if(cursor===0)return;
-    let id=-1;box.value=tokensOf(box.value).filter(item=>item==='|'||++id!==cursor-1).join(' ');
+    let id=-1;box.value=joinTokens(tokensOf(box.value).filter(item=>isBreak(item)||++id!==cursor-1));
     cursor--;entryChanged();tidy();showCursor();return;
   }
   const tokens=box.value.trim().split(/\s+/).filter(Boolean);
