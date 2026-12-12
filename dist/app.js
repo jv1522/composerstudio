@@ -10,6 +10,7 @@ import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=19';
 import {openCloudSession} from './cloud-session.js';
+import {exportVideo,videoFormat} from './video-export.js?v=1';
 import {loadSystem,saveSystem,applySystemTheme} from './system-preference.js?v=1';
 const cloud=await openCloudSession();
 const draftStorage=cloud.storage;
@@ -374,11 +375,41 @@ async function play(){
 }
 function download(data,filename,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function filename(){return(currentScore.title.replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'-')||'composition').slice(0,90);}
+
+// Same audio as Listen, scheduled on a separate context so it can be recorded.
+async function scheduleVideoAudio(context,start){
+  const score=currentScore,beatSeconds=60/score.tempo;
+  await preload(context,score.performance.events.filter(e=>!e.rest).map(e=>e.pitch.midi));
+  for(const event of score.performance.events){
+    if(event.rest)continue;
+    const offset=event.start/4*beatSeconds,duration=event.units/4*beatSeconds;
+    playNote(context,{midi:event.pitch.midi,when:start+offset,duration:event.legato?duration+.06:duration,volume:(event.vol??.8)/.8});
+  }
+  const endAt=start+score.performance.totalUnits/4*beatSeconds+.2;
+  const unitsPerBeat=score.denominator===8&&score.numerator%3===0?6:16/score.denominator,beatCues=[];
+  let position=0;score.performance.measures.forEach((measure,index)=>{const units=measure.notes.reduce((sum,note)=>sum+note.units,0);
+    for(let beat=0;beat*unitsPerBeat<units;beat++)beatCues.push({at:start+(position+beat*unitsPerBeat)/4*beatSeconds,bar:index,beat});position+=units;});
+  scheduleBacking(context,{mode:$('backing').value,beats:beatCues,beatSeconds:unitsPerBeat/4*beatSeconds,beatsPerBar:Math.round(score.performance.measures[0]?.notes.reduce((t,n)=>t+n.units,0)/unitsPerBeat)||score.numerator});
+  const barSpans=score.performance.measures.map((measure,index)=>({at:beatCues.find(c=>c.bar===index&&c.beat===0).at,end:(beatCues.find(c=>c.bar===index+1&&c.beat===0)?.at)??endAt-.2,notes:measure.notes.filter(n=>!n.rest).map(n=>({pc:n.pitch.midi%12,units:n.units}))}));
+  scheduleMood(context,{mood:$('mood').value,bars:barSpans,beats:beatCues,beatSeconds:unitsPerBeat/4*beatSeconds,tonicPc:tonicPitchClass(KEYS[score.key][0])});
+}
+let videoCancelled=false;
+async function makeVideo(){
+  if(!videoFormat()){toast('This browser cannot record video. Try Chrome, Edge or Safari.');return;}
+  stopPlayback();const dialog=$('video-dialog'),bar=$('video-progress');videoCancelled=false;bar.value=0;$('video-status').textContent='Preparing the animation…';dialog.showModal();
+  try{
+    const result=await exportVideo({score:currentScore,root:$('score-pages'),renderedNotes,barBoxes,scheduleAudio:scheduleVideoAudio,logoUrl:'icon.svg',isCancelled:()=>videoCancelled,
+      onProgress:value=>{bar.value=value;$('video-status').textContent=`Recording ${Math.round(value*100)}% — keep this tab open and visible.`;}});
+    if(result){download(result.blob,`${filename()}.${result.ext}`,result.blob.type);toast('Video saved.');}
+  }catch(error){toast(error.message||'The video could not be recorded.');}
+  finally{dialog.close();}
+}
 async function exportScore(type){
   $('export-menu').hidden=true;$('export-toggle').setAttribute('aria-expanded','false');
   if((dirty||!currentScore)&&!generate({quiet:true}))return;
   cloud.track('score_exported',{scale:currentScore.key,notation:currentScore.inputNotation,format:type});
   const name=filename();
+  if(type==='video'){await makeVideo();return;}
   if(type==='pdf'){stopPlayback();await document.fonts.ready;window.print();}
   if(type==='xml')download(toMusicXML(currentScore),`${name}.musicxml`,'application/vnd.recordare.musicxml+xml');
   if(type==='midi')download(toMIDI(currentScore),`${name}.mid`,'audio/midi');
@@ -407,6 +438,7 @@ for(const id of ['close-guide','guide-done'])$(id).addEventListener('click',()=>
 $('export-toggle').addEventListener('click',()=>{const isOpen=$('export-menu').hidden;$('export-menu').hidden=!isOpen;$('export-toggle').setAttribute('aria-expanded',String(isOpen));});
 document.addEventListener('click',event=>{if(!event.target.closest('.export-wrap')){$('export-menu').hidden=true;$('export-toggle').setAttribute('aria-expanded','false');}});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){$('export-menu').hidden=true;$('export-toggle').setAttribute('aria-expanded','false');}});
+$('video-cancel').addEventListener('click',()=>{videoCancelled=true;});
 document.querySelectorAll('[data-export]').forEach(button=>button.addEventListener('click',()=>exportScore(button.dataset.export)));
 $('import-project').addEventListener('click',()=>{$('export-menu').hidden=true;$('export-toggle').setAttribute('aria-expanded','false');$('project-file').click();});
 $('project-file').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>500000)throw new Error('Choose a score project smaller than 500 KB.');const project=JSON.parse(await file.text());if(project.format!=='carnatic-etudes'||project.version!==1||!project.score)throw new Error('Choose a Composer score project (.json).');compileScore(project.score);libraryUI?.detach();setForm(project.score);generate({quiet:true});toast('Score project opened.');}catch(error){toast(error.message||'This score project could not be opened.');}event.target.value='';});
