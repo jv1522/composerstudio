@@ -162,7 +162,7 @@ function render(score){
       // Align labels below the whole system, leaving room above and below for octave dots.
       const labels=rowLabels.map(item=>({...item,group:svg.querySelector(`#vf-${item.annotation.getAttribute('id')}`)})).map(item=>({...item,textElement:item.group?.querySelector('text')})).filter(item=>item.textElement);
       const aboveDots=Math.max(0,...labels.map(item=>item.label.octaveShift));
-      const baseline=Math.max(0,...labels.map(item=>Number(item.textElement.getAttribute('y'))))+aboveDots*5;
+      const baseline=labels.length?Math.max(0,...labels.map(item=>Number(item.textElement.getAttribute('y'))))+aboveDots*5:y+95;
       for(const {label,group,textElement,note} of labels){
         textElement.setAttribute('y',baseline);group.setAttribute('data-octave-shift',label.octaveShift);
         group.setAttribute('aria-label',`${label.text}${label.octaveShift?`, ${Math.abs(label.octaveShift)} ${Math.abs(label.octaveShift)===1?'octave':'octaves'} ${label.octaveShift>0?'higher':'lower'}`:''}`);
