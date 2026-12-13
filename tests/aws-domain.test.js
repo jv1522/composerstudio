@@ -11,6 +11,7 @@ function fixture(){
   get:async(user,key)=>structuredClone(records.get(`${user}:${key}`)??null),
   owner:async name=>handles.get(name)??null,
   list:async user=>({items:[...records.entries()].filter(([key])=>key.startsWith(user+':')).map(([key,data])=>({kind:key.includes(':PROJECT#')?'project':'composition',data:structuredClone(data)}))}),
+  remove:async(user,key)=>{records.delete(`${user}:${key}`);},
   put:async(user,key,data,kind,expected)=>{const pk=`${user}:${key}`,old=records.get(pk);if(expected===0&&old||expected>0&&old?.revision!==expected)throw new ApiError(409,'revision conflict');records.set(pk,structuredClone(data));},
   claimUsername:async(user,name,profile)=>{if(handles.has(name)||records.has(`${user}:PROFILE`))throw new ApiError(409,'taken');handles.set(name,user);records.set(`${user}:PROFILE`,profile);}
  };
@@ -88,4 +89,12 @@ test('ingestion is replay-safe and returns only failed SQS message identifiers',
  const good={messageId:'good',body:JSON.stringify(event)},bad={messageId:'bad',body:'broken-json'};
  assert.deepEqual(await handler({Records:[good,good,bad]}),{batchItemFailures:[{itemIdentifier:'bad'}]});
  assert.equal(objects.size,1);const [key,input]=[...objects][0];assert.match(key,/raw\/events\/dt=2026-11-29\//);assert.equal(input.IfNoneMatch,'*');assert.equal(JSON.parse(gunzipSync(input.Body)).event_id,event.event_id);
+});
+test('a user can delete only their own composition',async()=>{
+ const {call}=fixture();const {composition}=await call('alice','POST','/compositions',{score});
+ await assert.rejects(call('bob','DELETE',`/compositions/${composition.id}`),e=>e.status===404);
+ assert.equal((await call('alice','GET','/library')).compositions.length,1);
+ assert.deepEqual(await call('alice','DELETE',`/compositions/${composition.id}`),{deleted:true});
+ assert.equal((await call('alice','GET','/library')).compositions.length,0);
+ await assert.rejects(call('alice','DELETE',`/compositions/${composition.id}`),e=>e.status===404);
 });

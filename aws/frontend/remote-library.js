@@ -18,6 +18,7 @@ export class RemoteLibrary{
   rename(id,title){const item=this.item(id);return this.save({...item.score,title},item.projectId,id,item.revision);}
   move(id,projectId){const item=this.item(id);return this.save(item.score,projectId,id,item.revision);}
   duplicate(id){const item=this.item(id);return this.save({...item.score,title:item.score.title.slice(0,94)+' copy'},item.projectId);}
+  async remove(id){this.item(id);await this.request(`/compositions/${encodeURIComponent(id)}`,'DELETE');const index=this.data.compositions.findIndex(c=>c.id===id);const [removed]=this.data.compositions.splice(index,1);return removed;}
   backup(){return {format:'carnatic-etudes-library',...this.read(),exportedAt:new Date().toISOString()};}
   async restore(value){
     if(value?.format!=='carnatic-etudes-library')throw new Error('Choose a Composer library backup (.json).');

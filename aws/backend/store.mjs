@@ -1,5 +1,5 @@
 import {DynamoDBClient} from '@aws-sdk/client-dynamodb';
-import {DynamoDBDocumentClient,GetCommand,PutCommand,QueryCommand,TransactWriteCommand} from '@aws-sdk/lib-dynamodb';
+import {DynamoDBDocumentClient,GetCommand,PutCommand,QueryCommand,TransactWriteCommand,DeleteCommand} from '@aws-sdk/lib-dynamodb';
 import {ApiError} from './domain.mjs';
 export function createStore(tableName,client=DynamoDBDocumentClient.from(new DynamoDBClient({}),{marshallOptions:{removeUndefinedValues:true}})){
   const key=(user,sk)=>({PK:`USER#${user}`,SK:sk});
@@ -17,6 +17,7 @@ export function createStore(tableName,client=DynamoDBDocumentClient.from(new Dyn
       const condition=expected===0?'attribute_not_exists(PK)':expected===null?'attribute_exists(PK)':'#data.revision = :revision';
       try{await client.send(new PutCommand({TableName:tableName,Item:{...key(user,sk),kind,data},ConditionExpression:condition,...(expected>0?{ExpressionAttributeNames:{'#data':'data'},ExpressionAttributeValues:{':revision':expected}}:{})}));}catch(error){if(error.name==='ConditionalCheckFailedException')throw conflict();throw error;}
     },
+    async remove(user,sk){await client.send(new DeleteCommand({TableName:tableName,Key:key(user,sk)}));},
     async claimUsername(user,username,profile){
       try{await client.send(new TransactWriteCommand({TransactItems:[
         {Put:{TableName:tableName,Item:{PK:`HANDLE#${username}`,SK:'CLAIM',userId:user},ConditionExpression:'attribute_not_exists(PK)'}},

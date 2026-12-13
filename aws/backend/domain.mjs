@@ -77,6 +77,10 @@ export function createService({store,emit=async()=>{},now=()=>new Date().toISOSt
       const compiled=compileScore(score);await recordEvent(userId,'composition_saved',{scale:score.key,notation:score.inputNotation??'swara',note_count:compiled.events.length,bar_count:compiled.measures.length,tempo:Number(score.tempo)});
       return {composition:item};
     }
+    if(resource==='compositions'&&method==='DELETE'&&id){
+      validId(id);if(!await store.get(userId,`COMPOSITION#${id}`))fail(404,'This composition no longer exists.');
+      await store.remove(userId,`COMPOSITION#${id}`);return {deleted:true};
+    }
     if(resource==='events'&&method==='POST'&&parts.length===1){if(!CLIENT_EVENTS.has(body.type))fail(400,'Unknown event type.');await recordEvent(userId,body.type,body.properties);return {accepted:true};}
     fail(404,'Not found.');
   };

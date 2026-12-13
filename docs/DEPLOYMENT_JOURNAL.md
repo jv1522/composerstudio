@@ -347,3 +347,7 @@ https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-depl
 Claude Code setup
 https://code.claude.com/docs/en/overview
 
+## Prepared, not yet executed: delete composition API
+
+- Code and local tests only (no AWS action taken): `DELETE /compositions/{id}` route, `dynamodb:DeleteItem` on the API role, `DELETE` in CORS. Ownership comes from the verified JWT subject, so one user cannot delete another's composition.
+- Needs a stack redeploy (`npm run build:aws`, then the documented deploy) before the Delete button works on the cloud library. Until then the API returns an error.
