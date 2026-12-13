@@ -7,10 +7,66 @@ const NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const BLACK=new Set([1,3,6,8,10]);
 
 export function videoFormat(){
-  if(typeof MediaRecorder==='undefined'||!HTMLCanvasElement.prototype.captureStream)return null;
-  const options=[['video/mp4;codecs=avc1.42E01E,mp4a.40.2','mp4'],['video/mp4','mp4'],['video/webm;codecs=vp9,opus','webm'],['video/webm;codecs=vp8,opus','webm'],['video/webm','webm']];
-  const found=options.find(([type])=>MediaRecorder.isTypeSupported(type));
-  return found?{mime:found[0],ext:found[1]}:null;
+  if(canEncode())return {mime:'video/mp4',ext:'mp4'};
+  const option=recorderType();
+  return option&&HTMLCanvasElement.prototype.captureStream?option:null;
+}
+
+const SAMPLE_RATE=48000;
+const canEncode=()=>typeof VideoEncoder!=='undefined'&&typeof AudioEncoder!=='undefined'&&typeof VideoFrame!=='undefined'&&typeof AudioData!=='undefined'&&typeof OfflineAudioContext!=='undefined';
+function recorderType(){
+  if(typeof MediaRecorder==='undefined')return null;
+  return [['video/mp4;codecs=avc1.42E01E,mp4a.40.2','mp4'],['video/mp4','mp4'],['video/webm;codecs=vp9,opus','webm'],['video/webm;codecs=vp8,opus','webm'],['video/webm','webm']]
+    .map(([mime,ext])=>({mime,ext})).find(option=>MediaRecorder.isTypeSupported(option.mime))||null;
+}
+const idle=()=>new Promise(resolve=>setTimeout(resolve,0));
+
+// Frames and audio are rendered on one fixed timeline, so picture and sound cannot drift apart.
+async function encodeOffline({drawFrame,scheduleAudio,total,onProgress,isCancelled}){
+  const videoCodec=await (async()=>{for(const codec of ['avc1.640028','avc1.4d0028','avc1.42E028']){
+    const config={codec,width:W,height:H,bitrate:6_000_000,framerate:FPS};
+    if((await VideoEncoder.isConfigSupported(config)).supported)return config;}return null;})();
+  const audioConfig={codec:'mp4a.40.2',sampleRate:SAMPLE_RATE,numberOfChannels:2,bitrate:192_000};
+  if(!videoCodec||!(await AudioEncoder.isConfigSupported(audioConfig)).supported)return 'unsupported';
+  const {Muxer,ArrayBufferTarget}=await import('./vendor/mp4-muxer.mjs');
+
+  onProgress?.(0);
+  const offline=new OfflineAudioContext(2,Math.ceil(total*SAMPLE_RATE),SAMPLE_RATE);
+  await scheduleAudio(offline,LEAD);
+  const rendered=await offline.startRendering();
+  if(isCancelled?.())return null;
+  onProgress?.(.1);
+
+  const target=new ArrayBufferTarget(),muxer=new Muxer({target,fastStart:'in-memory',video:{codec:'avc',width:W,height:H},audio:{codec:'aac',numberOfChannels:2,sampleRate:SAMPLE_RATE}});
+  let failure=null;
+  const audioEncoder=new AudioEncoder({output:(chunk,meta)=>muxer.addAudioChunk(chunk,meta),error:error=>{failure=error;}});
+  audioEncoder.configure(audioConfig);
+  const left=rendered.getChannelData(0),right=rendered.getChannelData(1),block=4800;
+  for(let at=0;at<rendered.length;at+=block){
+    const frames=Math.min(block,rendered.length-at),data=new Float32Array(frames*2);
+    data.set(left.subarray(at,at+frames),0);data.set(right.subarray(at,at+frames),frames);
+    audioEncoder.encode(new AudioData({format:'f32-planar',sampleRate:SAMPLE_RATE,numberOfFrames:frames,numberOfChannels:2,timestamp:Math.round(at/SAMPLE_RATE*1e6),data}));
+    if(audioEncoder.encodeQueueSize>40)await idle();
+    if(failure)throw failure;
+  }
+
+  const videoEncoder=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:error=>{failure=error;}});
+  videoEncoder.configure(videoCodec);
+  const frames=Math.ceil(total*FPS),canvas=drawFrame.canvas;
+  for(let n=0;n<frames;n++){
+    if(isCancelled?.()){videoEncoder.close();audioEncoder.close();return null;}
+    drawFrame(n/FPS-LEAD,1/FPS);
+    const frame=new VideoFrame(canvas,{timestamp:Math.round(n*1e6/FPS),duration:Math.round(1e6/FPS)});
+    videoEncoder.encode(frame,{keyFrame:n%(FPS*2)===0});frame.close();
+    while(videoEncoder.encodeQueueSize>8){await idle();}
+    if(n%6===0){onProgress?.(.1+.88*n/frames);await idle();}
+    if(failure)throw failure;
+  }
+  await Promise.all([videoEncoder.flush(),audioEncoder.flush()]);
+  if(failure)throw failure;
+  muxer.finalize();videoEncoder.close();audioEncoder.close();
+  onProgress?.(1);
+  return {blob:new Blob([target.buffer],{type:'video/mp4'}),ext:'mp4'};
 }
 
 async function loadImage(url){const image=new Image();image.src=url;await image.decode();return image;}
@@ -225,12 +281,20 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
     }
   }
 
+  drawFrame.canvas=canvas;
+  const total=LEAD+musicEnd+OUTRO;
+  if(canEncode()){
+    const result=await encodeOffline({drawFrame,scheduleAudio,total,onProgress,isCancelled});
+    if(result!=='unsupported')return result;
+  }
+  if(typeof MediaRecorder==='undefined'||!canvas.captureStream)throw new Error('This browser cannot create the video. Try Chrome, Edge or Safari.');
+  const recorderFormat=recorderType();
   // Audio goes to the recording instead of the speakers.
   const context=new (window.AudioContext||window.webkitAudioContext)(),destination=context.createMediaStreamDestination();
   Object.defineProperty(context,'destination',{value:destination});
   await context.resume();
   const stream=canvas.captureStream(FPS);destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
-  const chunks=[],recorder=new MediaRecorder(stream,{mimeType:format.mime,videoBitsPerSecond:6_000_000,audioBitsPerSecond:192_000});
+  const chunks=[],recorder=new MediaRecorder(stream,{mimeType:recorderFormat.mime,videoBitsPerSecond:6_000_000,audioBitsPerSecond:192_000});
   recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
   const finished=new Promise(resolve=>{recorder.onstop=resolve;});
   let cancelled=false,failed=null;
@@ -255,5 +319,5 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
   }
   if(failed)throw failed;
   if(cancelled)return null;
-  return {blob:new Blob(chunks,{type:format.mime}),ext:format.ext};
+  return {blob:new Blob(chunks,{type:recorderFormat.mime}),ext:recorderFormat.ext};
 }

@@ -10,7 +10,7 @@ import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
 import {createProjectLibrary} from './library-ui.js?v=20';
 import {openCloudSession} from './cloud-session.js';
-import {exportVideo,videoFormat} from './video-export.js?v=1';
+import {exportVideo,videoFormat} from './video-export.js?v=2';
 import {loadSystem,saveSystem,applySystemTheme} from './system-preference.js?v=1';
 const cloud=await openCloudSession();
 const draftStorage=cloud.storage;
@@ -399,7 +399,7 @@ async function makeVideo(){
   stopPlayback();const dialog=$('video-dialog'),bar=$('video-progress');videoCancelled=false;bar.value=0;$('video-status').textContent='Preparing the animation…';dialog.showModal();
   try{
     const result=await exportVideo({score:currentScore,root:$('score-pages'),renderedNotes,barBoxes,scheduleAudio:scheduleVideoAudio,logoUrl:'icon.svg',isCancelled:()=>videoCancelled,
-      onProgress:value=>{bar.value=value;$('video-status').textContent=`Recording ${Math.round(value*100)}% — keep this tab open and visible.`;}});
+      onProgress:value=>{bar.value=value;$('video-status').textContent=`Recording ${Math.round(value*100)}% — this runs faster than playback.`;}});
     if(result){download(result.blob,`${filename()}.${result.ext}`,result.blob.type);toast('Video saved.');}
   }catch(error){toast(error.message||'The video could not be recorded.');}
   finally{dialog.close();}
