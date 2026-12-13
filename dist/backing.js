@@ -58,12 +58,14 @@ export function chordForBar(notes,scaleName,tonicPc,{first=false,last=false}={})
   return best.tones.map(t=>(tonicPc+t)%12);
 }
 function pad(context,sources,{when,length,midis,volume}){
+  const gain=context.createGain(),filter=context.createBiquadFilter(),end=when+length+.1;
+  filter.type='lowpass';filter.frequency.value=1400;
+  gain.gain.setValueAtTime(.0001,when);gain.gain.linearRampToValueAtTime(volume,when+Math.min(.25,length/3));
+  gain.gain.setValueAtTime(volume,when+length*.7);gain.gain.exponentialRampToValueAtTime(.0001,when+length);
+  filter.connect(gain).connect(context.destination);
   midis.forEach((midi,i)=>{
-    const start=when+i*.03,osc=context.createOscillator(),gain=context.createGain(),filter=context.createBiquadFilter();
-    osc.type='triangle';osc.frequency.value=440*2**((midi-69)/12);filter.type='lowpass';filter.frequency.value=1400;
-    gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(volume,start+Math.min(.25,length/3));
-    gain.gain.setValueAtTime(volume,start+length*.7);gain.gain.exponentialRampToValueAtTime(.0001,start+length);
-    osc.connect(filter).connect(gain).connect(context.destination);osc.start(start);osc.stop(start+length+.05);sources.push(osc);
+    const osc=context.createOscillator();osc.type='triangle';osc.frequency.value=440*2**((midi-69)/12);
+    osc.connect(filter);osc.start(when+i*.03);osc.stop(Math.max(end,when+i*.03+.05));sources.push(osc);
   });
 }
 // bars: [{at,end,notes:[{pc,units}]}]; beats: [{at,bar,beat}]
