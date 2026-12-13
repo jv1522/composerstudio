@@ -147,7 +147,7 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
   const unitsPerBeat=score.denominator===8&&score.numerator%3===0?6:16/score.denominator;
   let position=0;
   const bars=perf.measures.map((measure,index)=>{
-    const units=measure.notes.reduce((sum,note)=>sum+note.units,0),box=barBoxes[measure.sourceIndex],item={index,start:position/4*beatSeconds,end:(position+units)/4*beatSeconds,beat:unitsPerBeat/4*beatSeconds,row:-1,box:null,section:measure.section?.name||''};
+    const units=measure.notes.reduce((sum,note)=>sum+note.units,0),box=barBoxes[measure.sourceIndex],item={index,sheetBar:measure.sourceIndex+1,start:position/4*beatSeconds,end:(position+units)/4*beatSeconds,beat:unitsPerBeat/4*beatSeconds,row:-1,box:null,section:measure.section?.name||''};
     position+=units;
     if(box){const fill=box.fill,page=pages[0],x=+fill.getAttribute('x'),y=+fill.getAttribute('y'),w=+fill.getAttribute('width'),h=+fill.getAttribute('height');
       item.box={x:x*scale,y:y*scale,w:w*scale,h:h*scale,beats:box.beats.map(el=>({x:+el.getAttribute('x')*scale,y:+el.getAttribute('y')*scale,w:+el.getAttribute('width')*scale,h:+el.getAttribute('height')*scale}))};
@@ -216,7 +216,7 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
     }
     // Note bursts: glow, ripples and sparkles; sounding notes keep a pulsing halo.
     keyframes.forEach((kf,i)=>{
-      const age=t-kf.t;if(age<0||age>1.3&&age>kf.dur+.2||kf.rest||!spots.has(kf.row))return;
+      const age=t-kf.t;if(age<0||age>1.3&&age>kf.dur+.2||kf.rest||kf.row!==current||!spots.has(kf.row))return;
       const p=at(kf,spots.get(kf.row)),a=clamp(age/1.1),sounding=age<kf.dur;
       glow(p.x,p.y,34+48*ease(a),(1-a)*.75);
       for(const [delay,size] of [[0,95],[.18,65]]){const r=clamp((age-delay)/.9);if(r>0&&r<1){c.globalAlpha=(1-r)*.8;c.strokeStyle=EMBER;c.lineWidth=1+3*(1-r);c.beginPath();c.arc(p.x,p.y,10+size*ease(r),0,7);c.stroke();}}
@@ -254,7 +254,7 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
     const progress=clamp(t/musicEnd),barX=pianoX,barW=pianoW;
     c.fillStyle='rgba(81,53,31,.18)';roundRect(c,barX,H-64,barW,8,4);c.fill();
     const fill=c.createLinearGradient(barX,0,barX+barW,0);fill.addColorStop(0,GOLD);fill.addColorStop(1,EMBER);c.fillStyle=fill;roundRect(c,barX,H-64,Math.max(8,barW*progress),8,4);c.fill();
-    c.textAlign='left';c.fillStyle='#785333';c.font='500 20px "DM Sans", sans-serif';c.fillText(bar?`Bar ${bar.index+1} of ${bars.length}`:'',barX,H-28);
+    c.textAlign='left';c.fillStyle='#785333';c.font='500 20px "DM Sans", sans-serif';c.fillText(bar?(bar.sheetBar===bar.index+1?`Bar ${bar.sheetBar} of ${bars.length}`:`Bar ${bar.sheetBar}  ·  played ${bar.index+1} of ${bars.length}`):'',barX,H-28);
     c.textAlign='right';c.fillText('Composer Studio  ·  composerstudio.net',barX+barW,H-28);
 
     // Title card and closing card.
