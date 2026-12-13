@@ -72,17 +72,23 @@ async function encodeOffline({drawFrame,scheduleAudio,total,onProgress,isCancell
 async function loadImage(url){const image=new Image();image.src=url;await image.decode();return image;}
 
 // Paints one score page to a canvas: vector shapes from the live SVG, text redrawn with the page fonts.
+const STRIP=1500;
 async function rasterizePage(svg,scale){
   const view=svg.viewBox.baseVal,box=svg.getBoundingClientRect(),k=view.width/box.width;
   if(!box.width)throw new Error('Open the sheet music view, then export the video.');
   const clone=svg.cloneNode(true);
   clone.querySelectorAll('text,[data-sheet-paper],.bar-overlay,.playback-halo,defs').forEach(node=>node.remove());
-  for(const [key,value]of Object.entries({xmlns:NS,width:view.width*scale,height:view.height*scale,stroke:INK,fill:INK}))clone.setAttribute(key,value);
+  for(const [key,value]of Object.entries({xmlns:NS,stroke:INK,fill:INK}))clone.setAttribute(key,value);
   clone.removeAttribute('style');
-  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));
   const canvas=document.createElement('canvas');canvas.width=Math.ceil(view.width*scale);canvas.height=Math.ceil(view.height*scale);
   const context=canvas.getContext('2d');
-  try{context.drawImage(await loadImage(url),0,0,canvas.width,canvas.height);}finally{URL.revokeObjectURL(url);}
+  // Tall pages are drawn in strips: browsers shrink very large SVG images, which shifts the lower systems out of place.
+  for(let y=0;y<view.height;y+=STRIP){
+    const h=Math.min(STRIP,view.height-y);
+    clone.setAttribute('viewBox',`${view.x} ${view.y+y} ${view.width} ${h}`);clone.setAttribute('width',view.width*scale);clone.setAttribute('height',h*scale);
+    const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));
+    try{context.drawImage(await loadImage(url),0,Math.round(y*scale),Math.ceil(view.width*scale),Math.ceil(h*scale));}finally{URL.revokeObjectURL(url);}
+  }
   context.textAlign='center';context.textBaseline='middle';
   for(const text of svg.querySelectorAll('text')){
     if(text.closest('.bar-overlay')||!text.textContent.trim())continue;
@@ -124,7 +130,7 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
   const pages=[];for(const svg of svgs)pages.push({...await rasterizePage(svg,scale),svg});
   const rows=[];
   pages.forEach((page,pageIndex)=>{for(const group of page.svg.querySelectorAll('[data-score-system]')){
-    const b=group.getBBox(),pad=14,sx=Math.max(0,(b.x-pad)*scale),sy=Math.max(0,(b.y-pad)*scale);
+    const b=group.getBBox(),m=group.transform.baseVal.consolidate()?.matrix,pad=14,sx=Math.max(0,(b.x+(m?.e||0)-pad)*scale),sy=Math.max(0,(b.y+(m?.f||0)-pad)*scale);
     rows.push({page,group,sx,sy,sw:Math.min(page.canvas.width-sx,(b.width+pad*2)*scale),sh:Math.min(page.canvas.height-sy,(b.height+pad*2)*scale)});
   }});
   if(!rows.length)throw new Error('Create your sheet music first.');
@@ -281,7 +287,7 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
     }
   }
 
-  drawFrame.canvas=canvas;
+  drawFrame.canvas=canvas;if(globalThis.__videoDebug)Object.assign(globalThis.__videoDebug,{drawFrame,rows,bars,keyframes});
   const total=LEAD+musicEnd+OUTRO;
   if(canEncode()){
     const result=await encodeOffline({drawFrame,scheduleAudio,total,onProgress,isCancelled});
