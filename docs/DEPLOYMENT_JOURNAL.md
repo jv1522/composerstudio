@@ -351,3 +351,7 @@ https://code.claude.com/docs/en/overview
 
 - Code and local tests only (no AWS action taken): `DELETE /compositions/{id}` route, `dynamodb:DeleteItem` on the API role, `DELETE` in CORS. Ownership comes from the verified JWT subject, so one user cannot delete another's composition.
 - Needs a stack redeploy (`npm run build:aws`, then the documented deploy) before the Delete button works on the cloud library. Until then the API returns an error.
+
+### Delete API deploy attempt (reported by owner)
+
+The owner ran the deploy with `--apply` from CloudShell as a non-root IAM user. CloudFormation ended in `UPDATE_ROLLBACK_COMPLETE`: inserting `DELETE /compositions/{id}` mid-list renumbered the `Route<n>` logical IDs, so `Route8` tried to create `POST /events`, which already existed (409 ConflictException). The rollback restored the previous state; no data resources were touched. Fix prepared (not yet re-executed): the DELETE route is appended last so existing route logical IDs are unchanged. Re-run the deploy after pulling.
