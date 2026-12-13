@@ -8,7 +8,7 @@ import {createPiano} from './keyboard.js?v=4';
 import {createArrangementEditor} from './arrangement-ui.js?v=19';
 import {createScoreView} from './score-layout.js?v=30';
 import {applySheetTheme,highlightPlayedNote,SCORE_INK} from './score-theme.js?v=17';
-import {createProjectLibrary} from './library-ui.js?v=19';
+import {createProjectLibrary} from './library-ui.js?v=20';
 import {openCloudSession} from './cloud-session.js';
 import {exportVideo,videoFormat} from './video-export.js?v=1';
 import {loadSystem,saveSystem,applySystemTheme} from './system-preference.js?v=1';

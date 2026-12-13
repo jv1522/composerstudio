@@ -50,6 +50,7 @@ export class CompositionLibrary{
   rename(compositionId,title){const library=this.read(),item=library.compositions.find(record=>record.id===compositionId);if(!item)throw new Error('This composition no longer exists.');return this.save({...item.score,title:nameOf(title)},item.projectId,item.id,item.revision);}
   move(compositionId,projectId){const item=this.read().compositions.find(record=>record.id===compositionId);if(!item)throw new Error('This composition no longer exists.');return this.save(item.score,projectId,item.id,item.revision);}
   duplicate(compositionId){const item=this.read().compositions.find(record=>record.id===compositionId);if(!item)throw new Error('This composition no longer exists.');return this.save({...item.score,title:(item.score.title.slice(0,94)+' copy')},item.projectId);}
+  remove(compositionId){const library=this.read(),index=library.compositions.findIndex(record=>record.id===compositionId);if(index<0)throw new Error('This composition no longer exists.');const [removed]=library.compositions.splice(index,1);this.write(library);return clone(removed);}
   backup(){return {format:'carnatic-etudes-library',...this.read(),exportedAt:timestamp()};}
   restore(backup){
     if(backup?.format!=='carnatic-etudes-library')throw new Error('Choose a Composer library backup (.json).');
