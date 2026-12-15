@@ -260,7 +260,7 @@ export async function exportVideo({score,root,renderedNotes,barBoxes,scheduleAud
     const progress=clamp(t/musicEnd),barX=pianoX,barW=pianoW;
     c.fillStyle='rgba(81,53,31,.18)';roundRect(c,barX,H-64,barW,8,4);c.fill();
     const fill=c.createLinearGradient(barX,0,barX+barW,0);fill.addColorStop(0,GOLD);fill.addColorStop(1,EMBER);c.fillStyle=fill;roundRect(c,barX,H-64,Math.max(8,barW*progress),8,4);c.fill();
-    c.textAlign='left';c.fillStyle='#785333';c.font='500 20px "DM Sans", sans-serif';c.fillText(bar?(bar.sheetBar===bar.index+1?`Bar ${bar.sheetBar} of ${bars.length}`:`Bar ${bar.sheetBar}  ·  played ${bar.index+1} of ${bars.length}`):'',barX,H-28);
+    c.textAlign='left';c.fillStyle='#785333';c.font='500 20px "DM Sans", sans-serif';c.fillText(bar?`Line starts at bar ${Math.min(...bars.filter(b=>b.row===bar.row).map(b=>b.sheetBar))}`:'',barX,H-28);
     c.textAlign='right';c.fillText('Composer Studio  ·  composerstudio.net',barX+barW,H-28);
 
     // Title card and closing card.
