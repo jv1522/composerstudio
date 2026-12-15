@@ -131,7 +131,7 @@ function render(score){
         const rowLetter=paragraphLetters.get(measure.index),lineStart=!measure.section&&rowLetter!==undefined;
         if(sectionStart||lineStart){const text=svgText(systemGroup,measure.label??rowLetter,x+3,y-22,13,'#304d39','start','DM Sans, sans-serif','600');text.setAttribute('class','rehearsal-label');const box=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const [key,value]of Object.entries({x:x-2,y:y-37,width:Math.max(22,(measure.label??rowLetter).length*11+9),height:22,fill:'none',stroke:'#304d39','stroke-width':1}))box.setAttribute(key,value);systemGroup.insertBefore(box,text);}
         if(sectionEnd?.plays>1)svgText(systemGroup,`${sectionEnd.plays}×`,x+staveWidth-9,y-5,11,'#567a60','end');
-        svgText(systemGroup,String(measure.index+1),x+3,y-3,11,'#abb5ac');
+        if(measureOffset===0)svgText(systemGroup,String(measure.index+1),x+3,y-3,11,'#abb5ac');
         const markers=navigation.markers.filter(marker=>marker.bar===measure.index+1);
         if(markers.length)rowNavigation.push({markers,x,width:staveWidth});
         const writtenParts=measure.notes;
