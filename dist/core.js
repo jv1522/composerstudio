@@ -24,7 +24,7 @@ function checkedNotation(mode){if(!INPUT_NOTATIONS.includes(mode))throw new Erro
 export function inputNoteFor(swara,shift=0,key='D',mode='swara',accidental=0){
   checkedNotation(mode);const degree=SWARAS.indexOf(swara);
   if(degree<0||!KEYS[key])throw new Error('Unknown note or tonic.');
-  const name=mode==='western'?(accidental?pitchFor(swara,0,key,4,accidental).name:KEYS[key][degree]):(mode==='solfege'?SOLFEGE[degree]:swara)+(accidental?'#':'');
+  const name=mode==='western'?(accidental?pitchFor(swara,0,key,4,accidental).name:KEYS[key][degree]):accidental<0?(mode==='solfege'?SOLFEGE[degree-1]+'#':swara+'1'):(mode==='solfege'?SOLFEGE[degree]:swara)+(accidental?'#':'');
   return name+(shift?`(${shift>0?'+':''}${shift})`:'');
 }
 const OCTAVE_MARKS={'\u0307':1,'\u0308':2,'\u0323':-1,'\u0324':-2};
@@ -51,12 +51,13 @@ function parseInputToken(token,mode,key){
   const decomposed=token.replace(/\u0131/g,'i').normalize('NFD');let markShift=0;
   for(const char of decomposed)markShift+=OCTAVE_MARKS[char]||0;
   token=decomposed.replace(/[\u0300-\u036f]/g,'');
-  const match=/^([a-z#♯♭]+|-)(?:\(([+-]?\d+)\))?(?::(\d+(?:\.\d+)?|\.\d+|\d+\/\d+))?$/i.exec(token);
+  const match=/^([a-z#♯♭]+1?|-)(?:\(([+-]?\d+)\))?(?::(\d+(?:\.\d+)?|\.\d+|\d+\/\d+))?$/i.exec(token);
   const examples=mode==='western'?KEYS[key].join(' '):mode==='solfege'?SOLFEGE.join(' '):SWARAS.join(' ');
   const invalid=()=>new Error(`“${token}” is not a recognized note in this input system. Use ${examples}, (+1) for a higher octave, or rest.`);
   if(!match)throw invalid();
   let raw=match[1].toLowerCase().replace('♯','#').replace('♭','b'),accidental=0;
   if(mode!=='western'&&raw.length>1&&raw.endsWith('#')){raw=raw.slice(0,-1);accidental=1;}
+  if(mode==='swara'&&/^(ri|r|dha|d)1$/.test(raw)){raw=raw.slice(0,-1);accidental=-1;}
   const rest=raw==='rest'||raw==='-';
   if(rest&&match[2])throw new Error('Rests do not have octaves. Use rest:2 for a two-beat rest.');
   let degree=-1;
@@ -93,7 +94,7 @@ export const vexDuration = part => part.duration.vex+(part.duration.dot?'d':'')+
 export function noteLabel(part,mode='swara') {
   if(part.rest||mode==='none')return null;
   const octaveShift=part.octaveShift??Number(/\(([+-]?\d+)\)/.exec(part.label||'')?.[1]||0);
-  const text=mode==='western'?part.pitch.name.replace('#','♯').replace('b','♭'):(mode==='solfege'?SOLFEGE[SWARAS.indexOf(part.swara)]:part.swara)+(part.accidental?'♯':'');
+  const text=mode==='western'?part.pitch.name.replace('#','♯').replace('b','♭'):(mode==='solfege'?SOLFEGE[SWARAS.indexOf(part.swara)]:part.swara)+(part.accidental<0?(mode==='solfege'?'♭':'1'):part.accidental?'♯':'');
   return {text,octaveShift};
 }
 export function dottedLabelText(part,mode='swara') {
@@ -161,7 +162,7 @@ export function compileScore(config) {
     const units=beats*4;
     if(!Number.isFinite(units)||!Number.isInteger(units*2)||units<.5||units>128) throw new Error(`“${token}” needs a length from 0.125 to 32 quarter-note beats, in steps of 0.125. Try sa:2 or ri:0.5.`);
     const pitch=rest?null:pitchFor(swara,shift,config.key,Number(config.octave),accidental);
-    const label=rest?'rest':swara+(accidental?'#':'')+(shift?`(${shift>0?'+':''}${shift})`:'');
+    const label=rest?'rest':swara+(accidental<0?'1':accidental?'#':'')+(shift?`(${shift>0?'+':''}${shift})`:'');
     const noteId=events.length;
     for(const mark of parsed.marks||''){
       if(mark==='{'){openSlur=noteId;continue;}

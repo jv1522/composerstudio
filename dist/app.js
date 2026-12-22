@@ -1,4 +1,4 @@
-import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=28';
+import {KEYS,scaleMapping,inputNoteFor,convertInputNotation,compileScore,transposeScore,toMusicXML,toMIDI,vexDuration,layoutRows,noteLabel,dottedLabelText} from './core.js?v=29';
 import {playNote,preload} from './instrument.js?v=3';
 import {emptyArrangement,scoreNotation,rehearsalLabels,sectionsFromParagraphs} from './arrangement.js?v=18';
 import {createNoteEditing,tagNotes,tokensOf,isBreak,joinTokens} from './note-editing.js?v=6';

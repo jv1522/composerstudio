@@ -47,6 +47,10 @@ test('Western input accepts case, Unicode accidentals and equivalent spellings w
   assert.deepEqual(sharps.map(note=>[note.swara,note.accidental,note.pitch.name]),[['sa',1,'D#'],['ri',1,'F'],['ma',1,'G#']]);
   const swaraSharp=compileScore({...base,input:'pa# sa#(+1)'}).events;
   assert.deepEqual(swaraSharp.map(note=>note.pitch.midi),[70,75]);
+  const flats=compileScore({...base,input:'ri1:2 ḍha1 dha1(+1)'}).events;
+  assert.deepEqual(flats.map(note=>[note.swara,note.accidental,note.pitch.midi,note.label]),[['ri',-1,63,'ri1'],['dha',-1,58,'dha1(-1)'],['dha',-1,82,'dha1(+1)']]);
+  assert.equal(convertInputNotation('ri1 dha1','swara','solfege'),'do# so#');
+  assert.throws(()=>compileScore({...base,input:'ga1'}),/recognized note/);
   assert.throws(()=>compileScore({...base,inputNotation:'solfege',input:'sa'}),/recognized note/);
 });
 
